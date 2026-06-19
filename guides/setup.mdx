@@ -1,0 +1,98 @@
+---
+title: "Setting Up Yotta for Your Team: The Complete Guide"
+sidebarTitle: "Setup"
+description: "Get your team up and running on Yotta. Create a workspace, invite members, start your first project, and make your first API call in minutes."
+---
+
+Getting started with Yotta takes only a few minutes. This guide walks you through every step — from creating your account to making your first API call — so your team can hit the ground running.
+
+<Steps>
+  <Step title="Create your account">
+    Navigate to [https://app.yotta.io](https://app.yotta.io) and sign up with your work email address. You can also sign in with Google or GitHub if your organization uses either provider.
+
+    <Note>
+      If your organization already has a Yotta workspace, ask your workspace admin to send you an invitation link instead of signing up directly.
+    </Note>
+  </Step>
+
+  <Step title="Create or join a workspace">
+    A workspace is the shared environment where your team's projects, automations, and settings live. After signing in, Yotta prompts you to either create a new workspace or join an existing one.
+
+    - **Create a workspace** — enter a workspace name (typically your company or team name) and choose a URL slug (e.g., `acme-corp`).
+    - **Join a workspace** — paste the invitation link your admin shared, or enter the workspace slug and request access.
+
+    <Tip>
+      Choose a workspace slug you'll be happy with long-term. While it can be changed later, any hardcoded references in your integrations will need to be updated.
+    </Tip>
+  </Step>
+
+  <Step title="Invite your team members">
+    With your workspace created, bring your teammates on board so everyone is working in the same place.
+
+    1. Open **Settings** from the left sidebar.
+    2. Select the **Members** tab.
+    3. Click **Invite** and enter one or more email addresses.
+    4. Assign a role — **Admin**, **Editor**, or **Viewer** — and send the invitations.
+
+    Invitees receive an email with a link to accept and join your workspace. You can resend or revoke pending invitations at any time from the same Members page.
+  </Step>
+
+  <Step title="Create your first project">
+    Projects are the top-level containers for your work in Yotta. Each project holds tasks, automations, and activity history.
+
+    1. Click **New Project** in the left sidebar or on the dashboard home screen.
+    2. Enter a project name and optional description.
+    3. Set a default status (e.g., *Active*) and assign an owner.
+    4. Click **Create Project**.
+
+    Your new project opens immediately. You can start adding tasks and configuring automations right away.
+  </Step>
+
+  <Step title="Generate an API key">
+    The Yotta API lets you automate workflows, sync data, and integrate Yotta with your existing tooling. You'll need an API key to authenticate your requests.
+
+    1. Go to **Settings → API Keys**.
+    2. Click **New Key**.
+    3. Give the key a descriptive name (e.g., `ci-pipeline` or `zapier-integration`).
+    4. Select the scopes you need (read, write, or full access).
+    5. Click **Generate** and copy your key immediately — it will not be shown again.
+
+    <Warning>
+      Store your API key in a secrets manager or environment variable. Never commit it to source control or share it in plaintext.
+    </Warning>
+  </Step>
+
+  <Step title="Make your first API call">
+    Verify everything is working by fetching your workspace details with a quick cURL request.
+
+    <CodeGroup>
+      ```bash cURL
+      curl -X GET https://api.yotta.io/v1/workspace \
+        -H "Authorization: Bearer YOUR_API_KEY"
+      ```
+
+      ```json Response
+      {
+        "id": "ws_abc123",
+        "name": "Acme Corp",
+        "slug": "acme-corp",
+        "members_count": 5,
+        "created_at": "2024-11-01T09:00:00Z"
+      }
+      ```
+    </CodeGroup>
+
+    A `200 OK` response with your workspace data confirms that your API key is valid and your setup is complete.
+  </Step>
+</Steps>
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Automate Workflows" icon="bolt" href="/guides/automate-workflows">
+    Set up triggers and actions to automate repetitive work across your projects.
+  </Card>
+  <Card title="API Reference" icon="code" href="/api-reference/overview">
+    Explore every endpoint, request schema, and response format in the full API reference.
+  </Card>
+</CardGroup>

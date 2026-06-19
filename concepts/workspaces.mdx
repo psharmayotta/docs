@@ -1,0 +1,137 @@
+---
+title: "Workspaces: Organize Your Team and Projects in Yotta"
+sidebarTitle: "Workspaces"
+description: "Learn how Yotta workspaces organize your projects, members, API keys, and billing into isolated environments your whole team can share."
+---
+
+A workspace is the top-level container for everything you do in Yotta. Every project you create, every member you invite, and every API key you generate lives inside a workspace. Think of it as your team's dedicated environment — isolated, configurable, and billed independently from any other workspace you may belong to.
+
+## What is a workspace?
+
+When you sign up for Yotta, your first workspace is created automatically. From that point on, all your work happens inside a workspace. Each workspace maintains its own:
+
+- **Projects** — the building blocks of your automation and task management
+- **Members** — the people who collaborate within that workspace
+- **API keys** — credentials scoped exclusively to that workspace
+- **Billing** — a separate plan and payment method per workspace
+
+You can belong to multiple workspaces simultaneously — for example, one for your company and another for a personal side project. Switching between them is seamless from the Yotta dashboard.
+
+## Creating a workspace
+
+<Steps>
+  <Step title="Log in to Yotta">
+    Navigate to [app.yotta.io](https://app.yotta.io) and sign in with your credentials.
+  </Step>
+  <Step title="Open the workspace menu">
+    Click your current workspace name in the top-left corner of the dashboard, then select **New Workspace** from the dropdown.
+  </Step>
+  <Step title="Enter a name and slug">
+    Provide a display name (e.g., "Acme Corp") and a unique slug (e.g., `acme-corp`). The slug becomes part of your API paths, so choose something short and recognizable.
+  </Step>
+  <Step title="Choose a plan">
+    Select the plan that fits your team's needs. You can upgrade or downgrade at any time from workspace billing settings.
+  </Step>
+  <Step title="Invite members">
+    Add teammates by email to get your workspace up and running with collaborators from day one. You can always invite more people later.
+  </Step>
+</Steps>
+
+## Workspace settings
+
+Once your workspace exists, configure it from **Settings → General**. The table below describes each configurable setting.
+
+| Setting  | Description                                                                                   |
+|----------|-----------------------------------------------------------------------------------------------|
+| Name     | The display name shown throughout the dashboard and in notifications.                         |
+| Slug     | A URL-safe identifier used in API paths (e.g., `/v1/workspaces/acme-corp`). Must be unique.   |
+| Plan     | Your current billing tier. Controls feature access, project limits, and API call quotas.      |
+| API Keys | Workspace-scoped credentials for authenticating requests to the Yotta API.                    |
+| Members  | The list of users with access to this workspace, along with their assigned roles.             |
+
+## Workspace limits
+
+<Note>
+  Your workspace plan determines how many projects you can create, how many members you can invite, and how many API calls you can make per month. If you approach a limit, Yotta will alert you in the dashboard. Upgrade your plan at any time under **Settings → Billing** to increase these limits.
+</Note>
+
+## Switching workspaces
+
+If you belong to more than one workspace, switch between them instantly using the workspace switcher in the top-left corner of the dashboard. Click your current workspace name to reveal a dropdown listing every workspace you have access to, then select the one you want. Your view refreshes immediately to show that workspace's projects, members, and settings — no page reload required.
+
+## Workspace API
+
+All workspace operations are authenticated with a Bearer token. Pass your API key in the `Authorization` header of every request.
+
+### List workspaces
+
+Retrieve all workspaces the authenticated user belongs to.
+
+```bash
+curl https://api.yotta.io/v1/workspaces \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+**Response — `200 OK`**
+
+```json
+{
+  "data": [
+    {
+      "id": "ws_abc123",
+      "name": "Acme Corp",
+      "slug": "acme-corp",
+      "plan": "pro",
+      "created_at": "2024-01-15T09:00:00Z"
+    }
+  ]
+}
+```
+
+### Get a workspace
+
+```bash
+curl https://api.yotta.io/v1/workspaces/ws_abc123 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+**Response — `200 OK`**
+
+```json
+{
+  "id": "ws_abc123",
+  "name": "Acme Corp",
+  "slug": "acme-corp",
+  "plan": "pro",
+  "member_count": 12,
+  "project_count": 5,
+  "created_at": "2024-01-15T09:00:00Z"
+}
+```
+
+### Update a workspace
+
+Send a `PATCH` request with only the fields you want to change. Both `name` and `slug` are optional.
+
+```bash
+curl -X PATCH https://api.yotta.io/v1/workspaces/ws_abc123 \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Acme Corporation"}'
+```
+
+**Response — `200 OK`**
+
+```json
+{
+  "id": "ws_abc123",
+  "name": "Acme Corporation",
+  "slug": "acme-corp",
+  "plan": "pro",
+  "updated_at": "2024-03-10T14:22:00Z"
+}
+```
+
+<Warning>
+  Changing a workspace's `slug` updates all API paths that reference it. Update any stored URLs or bookmarks after a slug change to avoid broken links.
+</Warning>

@@ -1,0 +1,111 @@
+{
+  "projectType": "saas",
+  "projectName": "Yotta",
+  "projectDescription": "A modern SaaS platform that helps teams manage, automate, and scale their workflows with a powerful API and intuitive dashboard.",
+  "theme": "luma",
+  "primaryColor": "#6366F1",
+  "lightColor": "#818CF8",
+  "darkColor": "#4F46E5",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "authentication"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/workspaces",
+              "concepts/projects",
+              "concepts/members",
+              "concepts/integrations"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/setup",
+              "guides/automate-workflows",
+              "guides/notifications",
+              "guides/exporting-data"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/settings",
+              "configuration/environment-variables",
+              "configuration/webhooks"
+            ]
+          },
+          {
+            "group": "Support",
+            "pages": [
+              "support/faq",
+              "support/troubleshooting"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api-reference/overview",
+              "api-reference/authentication",
+              "api-reference/errors",
+              "api-reference/rate-limits"
+            ]
+          },
+          {
+            "group": "Endpoints",
+            "pages": [
+              "api-reference/workspaces",
+              "api-reference/projects",
+              "api-reference/members",
+              "api-reference/webhooks"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Workspace and project management",
+    "Team collaboration with role-based access control",
+    "Workflow automation and triggers",
+    "Webhook integrations and event notifications",
+    "REST API with full CRUD operations",
+    "Data export and reporting",
+    "Third-party app integrations",
+    "Customizable notification channels"
+  ],
+  "publicApiSurface": [
+    "GET /workspaces",
+    "POST /workspaces",
+    "GET /workspaces/{id}",
+    "PATCH /workspaces/{id}",
+    "DELETE /workspaces/{id}",
+    "GET /projects",
+    "POST /projects",
+    "GET /projects/{id}",
+    "PATCH /projects/{id}",
+    "DELETE /projects/{id}",
+    "GET /members",
+    "POST /members/invite",
+    "PATCH /members/{id}",
+    "DELETE /members/{id}",
+    "GET /webhooks",
+    "POST /webhooks",
+    "DELETE /webhooks/{id}"
+  ]
+}

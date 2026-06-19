@@ -1,0 +1,346 @@
+---
+title: "Webhooks API — Configure Event Delivery in Yotta"
+sidebarTitle: "Webhooks"
+description: "Register, manage, and debug webhooks that deliver real-time event notifications from Yotta directly to your own endpoints and services."
+---
+
+Webhooks let Yotta push event notifications to a URL you control, so your application can react to changes in real time — without polling. When an event occurs (like a project being created or a member joining), Yotta sends an HTTP `POST` request to your registered endpoint with a structured payload describing what happened. Use the endpoints below to manage your webhook configuration.
+
+---
+
+## List webhooks
+
+**`GET /v1/webhooks`**
+
+Retrieve all webhooks registered for a workspace. Use the `status` and `last_triggered_at` fields to monitor delivery health and spot inactive or broken endpoints.
+
+### Query parameters
+
+<ParamField query="workspace_id" type="string" required>
+  The ID of the workspace whose webhooks you want to list.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="data" type="array">
+  Array of webhook objects.
+
+  <Expandable title="Webhook object">
+    <ResponseField name="id" type="string">
+      Unique webhook identifier, prefixed with `wh_`.
+    </ResponseField>
+    <ResponseField name="url" type="string">
+      The HTTPS endpoint Yotta delivers events to.
+    </ResponseField>
+    <ResponseField name="events" type="array">
+      List of event types this webhook is subscribed to.
+    </ResponseField>
+    <ResponseField name="status" type="string">
+      Whether the webhook is currently delivering events. One of `active` or `inactive`.
+    </ResponseField>
+    <ResponseField name="created_at" type="string">
+      ISO 8601 timestamp of when the webhook was created.
+    </ResponseField>
+    <ResponseField name="last_triggered_at" type="string">
+      ISO 8601 timestamp of the most recent successful delivery. `null` if the webhook has never been triggered.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example request
+
+<CodeGroup>
+```bash cURL
+curl "https://api.yotta.io/v1/webhooks?workspace_id=ws_abc123" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+</CodeGroup>
+
+### Example response
+
+```json
+{
+  "data": [
+    {
+      "id": "wh_aaa111",
+      "url": "https://yourapp.com/hooks/yotta",
+      "events": ["project.created", "project.deleted", "member.invited"],
+      "status": "active",
+      "created_at": "2024-03-10T08:00:00Z",
+      "last_triggered_at": "2024-06-01T09:45:00Z"
+    },
+    {
+      "id": "wh_bbb222",
+      "url": "https://yourapp.com/hooks/yotta-audit",
+      "events": ["member.role_changed", "member.removed"],
+      "status": "inactive",
+      "created_at": "2024-04-22T12:30:00Z",
+      "last_triggered_at": null
+    }
+  ],
+  "meta": {
+    "request_id": "req_list001",
+    "timestamp": "2024-06-01T10:00:00Z"
+  }
+}
+```
+
+---
+
+## Create a webhook
+
+**`POST /v1/webhooks`**
+
+Register a new webhook endpoint for a workspace. Yotta begins delivering events to your URL immediately after creation. If you don't provide a `secret`, Yotta generates one for you — store it securely, as it won't be shown again after this response.
+
+### Body parameters
+
+<ParamField body="workspace_id" type="string" required>
+  The ID of the workspace this webhook should receive events from.
+</ParamField>
+
+<ParamField body="url" type="string" required>
+  The HTTPS URL Yotta will send event payloads to. Must begin with `https://`.
+</ParamField>
+
+<ParamField body="events" type="array" required>
+  An array of event type strings to subscribe to. Example values:
+  - `project.created`
+  - `project.updated`
+  - `project.deleted`
+  - `member.invited`
+  - `member.role_changed`
+  - `member.removed`
+  - `workspace.updated`
+</ParamField>
+
+<ParamField body="secret" type="string">
+  A secret string used to sign outgoing payloads. Yotta includes an `X-Yotta-Signature` header on every request so you can verify the payload came from Yotta. If omitted, a secure secret is generated automatically.
+</ParamField>
+
+<Tip>
+  Always verify the `X-Yotta-Signature` header in your endpoint handler before processing a payload. Compute an HMAC-SHA256 of the raw request body using your webhook secret and compare it to the header value.
+</Tip>
+
+### Example request
+
+<CodeGroup>
+```bash cURL
+curl -X POST https://api.yotta.io/v1/webhooks \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "workspace_id": "ws_abc123",
+    "url": "https://yourapp.com/hooks/yotta",
+    "events": ["project.created", "project.deleted", "member.invited"],
+    "secret": "your-signing-secret"
+  }'
+```
+</CodeGroup>
+
+### Example response
+
+```json 201
+{
+  "data": {
+    "id": "wh_aaa111",
+    "url": "https://yourapp.com/hooks/yotta",
+    "events": ["project.created", "project.deleted", "member.invited"],
+    "status": "active",
+    "secret": "your-signing-secret",
+    "created_at": "2024-06-01T10:00:00Z",
+    "last_triggered_at": null
+  },
+  "meta": {
+    "request_id": "req_create001",
+    "timestamp": "2024-06-01T10:00:00Z"
+  }
+}
+```
+
+<Note>
+  The `secret` field is only returned in the creation response. Store it immediately — subsequent requests to get or list webhooks will not include the secret value.
+</Note>
+
+---
+
+## Get a webhook
+
+**`GET /v1/webhooks/{id}`**
+
+Retrieve full details for a single webhook by its ID. Use this to confirm your webhook configuration or check when it last delivered an event.
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The unique webhook ID, prefixed with `wh_`.
+</ParamField>
+
+### Example request
+
+<CodeGroup>
+```bash cURL
+curl https://api.yotta.io/v1/webhooks/wh_aaa111 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+</CodeGroup>
+
+### Example response
+
+```json
+{
+  "data": {
+    "id": "wh_aaa111",
+    "url": "https://yourapp.com/hooks/yotta",
+    "events": ["project.created", "project.deleted", "member.invited"],
+    "status": "active",
+    "created_at": "2024-03-10T08:00:00Z",
+    "last_triggered_at": "2024-06-01T09:45:00Z"
+  },
+  "meta": {
+    "request_id": "req_get001",
+    "timestamp": "2024-06-01T10:00:00Z"
+  }
+}
+```
+
+---
+
+## Update a webhook
+
+**`PATCH /v1/webhooks/{id}`**
+
+Update the URL, subscribed events, or status of an existing webhook. Send only the fields you want to change — all others remain as configured. Set `status` to `inactive` to pause delivery without deleting the webhook.
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The unique webhook ID, prefixed with `wh_`.
+</ParamField>
+
+### Body parameters
+
+<ParamField body="url" type="string">
+  New HTTPS URL to deliver events to.
+</ParamField>
+
+<ParamField body="events" type="array">
+  Replacement list of event type strings to subscribe to. This **replaces** the existing list entirely — include all events you want to receive, not just new ones.
+</ParamField>
+
+<ParamField body="status" type="string">
+  Set to `active` to resume delivery or `inactive` to pause it.
+</ParamField>
+
+### Example request
+
+<CodeGroup>
+```bash cURL
+curl -X PATCH https://api.yotta.io/v1/webhooks/wh_aaa111 \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://yourapp.com/hooks/yotta-v2",
+    "events": ["project.created", "project.updated", "project.deleted"],
+    "status": "active"
+  }'
+```
+</CodeGroup>
+
+### Example response
+
+```json
+{
+  "data": {
+    "id": "wh_aaa111",
+    "url": "https://yourapp.com/hooks/yotta-v2",
+    "events": ["project.created", "project.updated", "project.deleted"],
+    "status": "active",
+    "created_at": "2024-03-10T08:00:00Z",
+    "last_triggered_at": "2024-06-01T09:45:00Z"
+  },
+  "meta": {
+    "request_id": "req_patch001",
+    "timestamp": "2024-06-01T10:05:00Z"
+  }
+}
+```
+
+---
+
+## Delete a webhook
+
+**`DELETE /v1/webhooks/{id}`**
+
+Permanently delete a webhook. Yotta stops delivering events to the associated URL immediately. This action cannot be undone.
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The unique webhook ID, prefixed with `wh_`.
+</ParamField>
+
+<Warning>
+  **This action cannot be undone.** Deleting a webhook permanently removes its configuration and event subscriptions. If you want to pause delivery without losing your configuration, set `status` to `inactive` using `PATCH /v1/webhooks/{id}` instead.
+</Warning>
+
+### Example request
+
+<CodeGroup>
+```bash cURL
+curl -X DELETE https://api.yotta.io/v1/webhooks/wh_aaa111 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+</CodeGroup>
+
+### Example response
+
+```
+204 No Content
+```
+
+---
+
+## Webhook delivery payload
+
+When Yotta triggers a webhook, it sends an HTTP `POST` request to your registered URL with a JSON body structured as follows. Every delivery includes a top-level event identifier, the event type, a timestamp, the source workspace, and a `data` object whose shape depends on the specific event.
+
+<ResponseField name="id" type="string">
+  Unique identifier for this event delivery, prefixed with `evt_`. Use this to deduplicate events on your end.
+</ResponseField>
+
+<ResponseField name="event" type="string">
+  The event type that triggered this delivery (e.g., `project.created`, `member.invited`).
+</ResponseField>
+
+<ResponseField name="created_at" type="string">
+  ISO 8601 timestamp of when the event occurred in Yotta.
+</ResponseField>
+
+<ResponseField name="workspace_id" type="string">
+  The ID of the workspace where the event originated.
+</ResponseField>
+
+<ResponseField name="data" type="object">
+  Event-specific payload. The shape of this object varies by event type and mirrors the relevant API resource (e.g., a project object for `project.created` events).
+</ResponseField>
+
+### Example delivery payload
+
+```json
+{
+  "id": "evt_abc123",
+  "event": "project.created",
+  "created_at": "2024-01-15T10:30:00Z",
+  "workspace_id": "ws_abc123",
+  "data": {
+    "id": "proj_xyz789",
+    "name": "New Project",
+    "status": "active"
+  }
+}
+```
+
+<Tip>
+  Your endpoint must respond with a `2xx` status code within **10 seconds** to be considered a successful delivery. Yotta retries failed deliveries up to 5 times using exponential backoff.
+</Tip>

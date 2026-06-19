@@ -1,0 +1,64 @@
+---
+title: "How to Manage Workspace and Account Settings in Yotta"
+sidebarTitle: "Settings"
+description: "Configure your Yotta workspace and account settings, manage API keys, review billing details, and understand the danger zone options."
+---
+
+Yotta gives you fine-grained control over both your workspace — the shared environment your team operates in — and your personal account. Use the Settings area in the dashboard to update display preferences, manage security, and control billing without writing a single line of code.
+
+## Workspace settings
+
+Workspace settings apply to everyone on your team. You need the **Owner** or **Admin** role to change them. Navigate to **Settings → General** to find these options.
+
+| Setting | Description | Where to find it |
+|---|---|---|
+| Workspace name | Display name for your workspace, shown in the dashboard header and email notifications | Settings → General |
+| Workspace slug | URL-safe identifier used in API paths and shareable links (e.g. `acme-corp`) | Settings → General |
+| Timezone | Default timezone used when scheduling automations and generating reports | Settings → General |
+| Language | Display language for the dashboard interface | Settings → General |
+
+<Note>
+  Changing your **workspace slug** updates all API paths that include it. If you have hardcoded the slug anywhere in your integration, update those references after saving.
+</Note>
+
+## Account settings
+
+Account settings are personal to you and do not affect other members of your workspace. Find them under **Settings → Account**.
+
+| Setting | Description |
+|---|---|
+| Display name | The name shown to teammates in comments, activity feeds, and notifications |
+| Email address | The address used for login and system notifications |
+| Password | Update your login password; you must confirm your current password first |
+| Two-factor authentication | Add a TOTP authenticator app or hardware key for extra login security |
+| Notification preferences | Choose which events trigger email or in-app notifications for your account |
+
+<Tip>
+  Enable two-factor authentication to protect your account even if your password is compromised. Go to **Settings → Account → Security** and follow the setup wizard.
+</Tip>
+
+## API keys
+
+API keys let you authenticate requests to the Yotta API from your own applications. You can create, name, and revoke keys at any time from **Settings → API Keys**.
+
+Each key is shown only once at creation — store it somewhere safe immediately. For detailed guidance on authenticating API requests and rotating keys, see the [Authentication](/authentication) page.
+
+## Billing
+
+Manage your subscription plan, view usage, and update payment details from **Settings → Billing**. From there you can:
+
+- Upgrade or downgrade your plan
+- Download past invoices
+- Update your credit card or billing address
+- View current usage against your plan limits
+
+Click **Open billing portal** to launch the secure Stripe-hosted billing page. Changes take effect at the start of your next billing cycle unless you are upgrading, which applies immediately.
+
+## Danger zone
+
+<Warning>
+  The actions in **Settings → General → Danger Zone** are **irreversible**. Proceed only when you are certain.
+
+  - **Delete workspace** — permanently removes all projects, automations, members, API keys, and data associated with this workspace. There is no recovery option after deletion.
+  - **Transfer ownership** — hands the Owner role to another member of the workspace. Once transferred, you become an Admin and can no longer access billing or danger zone settings unless the new Owner re-grants you the Owner role.
+</Warning>

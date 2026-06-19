@@ -1,0 +1,261 @@
+---
+title: "Members API — Manage Team Access in Yotta Workspaces"
+sidebarTitle: "Members"
+description: "List, invite, update roles, and remove members from your Yotta workspace. Control who has access and what they can do across your team."
+---
+
+Members represent the people who have access to a workspace. Each member is assigned a role that determines what they can view and modify. Use the endpoints below to manage your team — invite colleagues, adjust permissions as responsibilities change, and remove access when someone leaves.
+
+---
+
+## List members
+
+**`GET /v1/members`**
+
+Retrieve all members of a workspace. The response includes each member's role and the date they joined, making it easy to audit access or build team directory features in your application.
+
+### Query parameters
+
+<ParamField query="workspace_id" type="string" required>
+  The ID of the workspace whose members you want to list.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="data" type="array">
+  Array of member objects.
+
+  <Expandable title="Member object">
+    <ResponseField name="id" type="string">
+      Unique member identifier, prefixed with `mem_`.
+    </ResponseField>
+    <ResponseField name="email" type="string">
+      Email address associated with the member's Yotta account.
+    </ResponseField>
+    <ResponseField name="display_name" type="string">
+      The member's chosen display name.
+    </ResponseField>
+    <ResponseField name="role" type="string">
+      The member's role in this workspace. One of `owner`, `admin`, `member`, or `viewer`.
+    </ResponseField>
+    <ResponseField name="joined_at" type="string">
+      ISO 8601 timestamp of when the member accepted their invitation and joined the workspace.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+### Example request
+
+<CodeGroup>
+```bash cURL
+curl "https://api.yotta.io/v1/members?workspace_id=ws_abc123" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+</CodeGroup>
+
+### Example response
+
+```json
+{
+  "data": [
+    {
+      "id": "mem_111aaa",
+      "email": "jane@acme.com",
+      "display_name": "Jane Smith",
+      "role": "owner",
+      "joined_at": "2024-01-10T08:05:00Z"
+    },
+    {
+      "id": "mem_222bbb",
+      "email": "bob@acme.com",
+      "display_name": "Bob Chen",
+      "role": "admin",
+      "joined_at": "2024-02-20T14:30:00Z"
+    },
+    {
+      "id": "mem_333ccc",
+      "email": "alice@acme.com",
+      "display_name": "Alice Johnson",
+      "role": "member",
+      "joined_at": "2024-03-15T09:00:00Z"
+    }
+  ],
+  "meta": {
+    "request_id": "req_list001",
+    "timestamp": "2024-06-01T10:00:00Z"
+  }
+}
+```
+
+---
+
+## Invite a member
+
+**`POST /v1/members/invite`**
+
+Send an invitation email to a new member. Yotta emails the recipient a secure link to accept the invitation. The invitation expires after 7 days if not accepted. Until the recipient accepts, the invitation has a `pending` status.
+
+### Body parameters
+
+<ParamField body="workspace_id" type="string" required>
+  The ID of the workspace to invite the member into.
+</ParamField>
+
+<ParamField body="email" type="string" required>
+  The email address of the person to invite. Yotta sends the invitation to this address.
+</ParamField>
+
+<ParamField body="role" type="string" required>
+  The role to assign the invited member upon acceptance. One of:
+  - `owner` — Full control, including billing and workspace deletion
+  - `admin` — Manage members and projects, but not billing
+  - `member` — Create and edit projects and workflows
+  - `viewer` — Read-only access to workspace content
+</ParamField>
+
+<Note>
+  Only workspace owners and admins can send invitations. Inviting someone with the `owner` role requires you to be the current workspace owner.
+</Note>
+
+### Response fields
+
+<ResponseField name="id" type="string">
+  Unique identifier for the invitation, prefixed with `inv_`.
+</ResponseField>
+
+<ResponseField name="email" type="string">
+  Email address the invitation was sent to.
+</ResponseField>
+
+<ResponseField name="role" type="string">
+  Role that will be granted upon acceptance.
+</ResponseField>
+
+<ResponseField name="invited_at" type="string">
+  ISO 8601 timestamp of when the invitation was created.
+</ResponseField>
+
+<ResponseField name="status" type="string">
+  Current status of the invitation. Always `pending` immediately after creation.
+</ResponseField>
+
+### Example request
+
+<CodeGroup>
+```bash cURL
+curl -X POST https://api.yotta.io/v1/members/invite \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "workspace_id": "ws_abc123",
+    "email": "newteammate@acme.com",
+    "role": "member"
+  }'
+```
+</CodeGroup>
+
+### Example response
+
+```json 201
+{
+  "data": {
+    "id": "inv_789xyz",
+    "email": "newteammate@acme.com",
+    "role": "member",
+    "invited_at": "2024-06-01T10:15:00Z",
+    "status": "pending"
+  },
+  "meta": {
+    "request_id": "req_invite001",
+    "timestamp": "2024-06-01T10:15:00Z"
+  }
+}
+```
+
+---
+
+## Update a member's role
+
+**`PATCH /v1/members/{id}`**
+
+Change the role of an existing workspace member. Use this when a team member's responsibilities shift and they need more or less access.
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The unique member ID, prefixed with `mem_`.
+</ParamField>
+
+### Body parameters
+
+<ParamField body="role" type="string" required>
+  The new role to assign. One of `owner`, `admin`, `member`, or `viewer`.
+</ParamField>
+
+<Note>
+  Only workspace owners and admins can update member roles. Changing a role to `owner` transfers ownership — the previous owner is automatically downgraded to `admin`.
+</Note>
+
+### Example request
+
+<CodeGroup>
+```bash cURL
+curl -X PATCH https://api.yotta.io/v1/members/mem_222bbb \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "role": "member"
+  }'
+```
+</CodeGroup>
+
+### Example response
+
+```json
+{
+  "data": {
+    "id": "mem_222bbb",
+    "email": "bob@acme.com",
+    "display_name": "Bob Chen",
+    "role": "member",
+    "joined_at": "2024-02-20T14:30:00Z"
+  },
+  "meta": {
+    "request_id": "req_patch001",
+    "timestamp": "2024-06-01T10:05:00Z"
+  }
+}
+```
+
+---
+
+## Remove a member
+
+**`DELETE /v1/members/{id}`**
+
+Remove a member from the workspace immediately. The removed member loses all access to the workspace and its projects. You can re-invite the person at any time.
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The unique member ID, prefixed with `mem_`.
+</ParamField>
+
+<Warning>
+  **Removal is immediate and revokes all access.** The member loses access to the workspace and every project inside it as soon as you call this endpoint. You cannot remove the workspace owner — first transfer ownership to another member using `PATCH /v1/members/{id}`, then remove the original owner's membership.
+</Warning>
+
+### Example request
+
+<CodeGroup>
+```bash cURL
+curl -X DELETE https://api.yotta.io/v1/members/mem_333ccc \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+</CodeGroup>
+
+### Example response
+
+```
+204 No Content
+```

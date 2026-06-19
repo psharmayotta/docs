@@ -1,0 +1,168 @@
+---
+title: "Projects: Organize Work Inside Your Yotta Workspace"
+sidebarTitle: "Projects"
+description: "Understand how Yotta projects group tasks, automations, and data within a workspace, and learn how to create and manage them via API or dashboard."
+---
+
+Projects are the primary way you organize work inside a Yotta workspace. Each project acts as a self-contained container for related tasks, automations, and data — giving your team a clear boundary around a specific product, initiative, or client engagement. Every project belongs to exactly one workspace and inherits that workspace's security model while maintaining its own settings and configuration.
+
+## What is a project?
+
+A project groups everything related to a single unit of work. Within a project you can define tasks, configure automation rules, set webhook endpoints, and control which workspace members have access. Because projects are scoped to a workspace, they share the workspace's API keys and billing, but each project can have its own subset of members and its own webhook configuration. This makes it easy to give contractors or external collaborators access to one project without exposing your entire workspace.
+
+## Project structure
+
+Every project in Yotta carries the following attributes:
+
+- **Name** — a human-readable label that identifies the project in the dashboard and API responses
+- **Description** — an optional free-text field to document the project's purpose
+- **Status** — one of `active`, `draft`, or `archived` (see [Project statuses](#project-statuses) below)
+- **Created date** — the UTC timestamp when the project was created, recorded automatically
+- **Owner** — the workspace member responsible for the project; defaults to the creator but can be reassigned
+
+## Creating a project
+
+You can create a project from the dashboard or directly through the API.
+
+<Steps>
+  <Step title="Obtain your API key">
+    Navigate to **Settings → API Keys** in your workspace and copy an existing key, or generate a new one.
+  </Step>
+  <Step title="Send a POST request to /v1/projects">
+    Use the request below, replacing `YOUR_API_KEY` with your key and `ws_abc123` with your workspace ID.
+
+    ```bash
+    curl -X POST https://api.yotta.io/v1/projects \
+      -H "Authorization: Bearer YOUR_API_KEY" \
+      -H "Content-Type: application/json" \
+      -d '{"name": "My Project", "workspace_id": "ws_abc123"}'
+    ```
+  </Step>
+  <Step title="Confirm the response">
+    A successful request returns a `201 Created` response with the full project object, including the generated `project_id` you'll use in subsequent API calls.
+
+    ```json
+    {
+      "id": "proj_xyz789",
+      "name": "My Project",
+      "description": null,
+      "status": "draft",
+      "workspace_id": "ws_abc123",
+      "owner_id": "usr_def456",
+      "created_at": "2024-03-10T14:00:00Z"
+    }
+    ```
+  </Step>
+  <Step title="Configure project settings">
+    Open the project in the dashboard to add a description, assign an owner, invite a subset of workspace members, and configure webhook endpoints.
+  </Step>
+</Steps>
+
+## Project statuses
+
+Use statuses to communicate the lifecycle stage of each project at a glance.
+
+| Status     | Description                                                                                         |
+|------------|-----------------------------------------------------------------------------------------------------|
+| `active`   | The project is live and fully operational. Members can create, edit, and delete tasks and automations. |
+| `draft`    | The project is being set up and is not yet visible to Viewer-role members. Useful for pre-launch configuration. |
+| `archived` | The project is read-only. Existing data is preserved and accessible, but no new tasks or automations can be created. |
+
+## Archiving vs. deleting
+
+<Note>
+  **Archiving** a project makes it read-only — all data is preserved and the project can be restored to `active` status at any time from **Settings → Projects**. **Deleting** a project is permanent and irreversible: all tasks, automations, webhook configurations, and associated data are destroyed immediately. When in doubt, archive rather than delete.
+</Note>
+
+## Project API
+
+Use the following endpoints to manage projects programmatically. All requests require a Bearer token in the `Authorization` header.
+
+### List projects
+
+Retrieve all projects in a workspace. Pass the workspace ID as a query parameter.
+
+```bash
+curl "https://api.yotta.io/v1/projects?workspace_id=ws_abc123" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+**Response — `200 OK`**
+
+```json
+{
+  "data": [
+    {
+      "id": "proj_xyz789",
+      "name": "My Project",
+      "description": "Main product roadmap tracking.",
+      "status": "active",
+      "workspace_id": "ws_abc123",
+      "owner_id": "usr_def456",
+      "created_at": "2024-03-10T14:00:00Z"
+    }
+  ]
+}
+```
+
+### Get a project
+
+```bash
+curl https://api.yotta.io/v1/projects/proj_xyz789 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+**Response — `200 OK`**
+
+```json
+{
+  "id": "proj_xyz789",
+  "name": "My Project",
+  "description": "Main product roadmap tracking.",
+  "status": "active",
+  "workspace_id": "ws_abc123",
+  "owner_id": "usr_def456",
+  "created_at": "2024-03-10T14:00:00Z",
+  "updated_at": "2024-03-12T09:15:00Z"
+}
+```
+
+### Update a project
+
+Send a `PATCH` request with any combination of `name`, `description`, `status`, or `owner_id`.
+
+```bash
+curl -X PATCH https://api.yotta.io/v1/projects/proj_xyz789 \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"status": "active", "description": "Q2 roadmap tracking."}'
+```
+
+**Response — `200 OK`**
+
+```json
+{
+  "id": "proj_xyz789",
+  "name": "My Project",
+  "description": "Q2 roadmap tracking.",
+  "status": "active",
+  "workspace_id": "ws_abc123",
+  "owner_id": "usr_def456",
+  "updated_at": "2024-03-14T11:30:00Z"
+}
+```
+
+### Delete a project
+
+<Warning>
+  Deleting a project is permanent and cannot be undone. All tasks, automations, and webhook configurations belonging to the project are destroyed immediately. Archive the project instead if you may need to recover the data.
+</Warning>
+
+```bash
+curl -X DELETE https://api.yotta.io/v1/projects/proj_xyz789 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+**Response — `204 No Content`**
+
+A `204` response with an empty body confirms the project was deleted successfully.

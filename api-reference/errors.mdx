@@ -1,0 +1,140 @@
+---
+title: "Yotta API Error Codes, HTTP Status Codes, and Handling"
+sidebarTitle: "Errors"
+description: "Understand Yotta API error responses, HTTP status codes, and application-level error codes to build resilient integrations that handle failures gracefully."
+---
+
+Yotta uses standard HTTP status codes to communicate the outcome of every request, and returns a consistent error envelope in the response body whenever something goes wrong. Building your integration to inspect both the status code and the `error.code` field lets you handle failures precisely — distinguishing a temporary server hiccup from a permanent validation problem without guessing.
+
+## Error Response Format
+
+When a request fails, the response body contains an `error` object with a machine-readable `code`, a human-readable `message`, an optional `details` array for field-level validation feedback, and a `request_id` you can share with Yotta Support when investigating an issue.
+
+```json
+{
+  "error": {
+    "code": "invalid_api_key",
+    "message": "The API key provided is invalid or has been revoked.",
+    "details": [],
+    "request_id": "req_abc123"
+  }
+}
+```
+
+<Note>
+  Always log the `request_id` alongside your own application logs. It is the fastest way to correlate your requests with Yotta's internal traces when you contact support.
+</Note>
+
+## HTTP Status Codes
+
+Yotta uses the following standard HTTP status codes:
+
+| Code | Name | Description |
+|---|---|---|
+| `200` | OK | The request succeeded and the response body contains the result. |
+| `201` | Created | The resource was successfully created. The response body contains the new resource. |
+| `204` | No Content | The request succeeded and there is no response body (typically a DELETE). |
+| `400` | Bad Request | The request is malformed — check the syntax of query parameters or the request body. |
+| `401` | Unauthorized | No valid API key was provided, or the key has been revoked. |
+| `403` | Forbidden | The API key is valid but does not have permission to perform this action. |
+| `404` | Not Found | The requested resource does not exist or you do not have access to it. |
+| `409` | Conflict | The request conflicts with the current state of the resource (for example, a duplicate name). |
+| `422` | Unprocessable Entity | The request body is syntactically valid JSON but fails business-logic validation. |
+| `429` | Too Many Requests | You have exceeded your rate limit. See [Rate Limits](/api-reference/rate-limits). |
+| `500` | Internal Server Error | An unexpected error occurred on Yotta's servers. |
+| `503` | Service Unavailable | Yotta is temporarily unavailable — typically during maintenance. Retry with backoff. |
+
+## Error Codes
+
+In addition to HTTP status codes, Yotta includes an application-level `code` string in every error response. Use this code to drive error-handling logic in your integration.
+
+| Error Code | HTTP Status | Description |
+|---|---|---|
+| `invalid_api_key` | `401` | The API key is missing, malformed, or has been revoked. |
+| `insufficient_scope` | `403` | The API key does not have the scope required for this operation. |
+| `resource_not_found` | `404` | The requested resource does not exist or is not accessible with your key. |
+| `validation_error` | `422` | The request body contains invalid or missing fields. Check the `details` array for per-field messages. |
+| `rate_limit_exceeded` | `429` | You have sent too many requests. Respect the `Retry-After` header before retrying. |
+| `internal_error` | `500` | A server-side error occurred. This is Yotta's fault, not yours — retry with exponential backoff. |
+
+<Expandable title="What does a validation_error detail array look like?">
+
+When `code` is `validation_error`, the `details` array contains one object per invalid field:
+
+```json
+{
+  "error": {
+    "code": "validation_error",
+    "message": "The request body contains one or more invalid fields.",
+    "details": [
+      {
+        "field": "name",
+        "message": "Name is required and must be at least 3 characters."
+      },
+      {
+        "field": "members",
+        "message": "Each member must include a valid email address."
+      }
+    ],
+    "request_id": "req_def456"
+  }
+}
+```
+
+Iterate over `details` to surface field-specific messages directly to your users.
+
+</Expandable>
+
+## Handling Errors
+
+Write your API client to branch on both the HTTP status code and the `error.code` field. The example below shows a robust pattern in Node.js that distinguishes retryable server errors from permanent client errors.
+
+```javascript
+async function callYotta(endpoint, options = {}) {
+  const response = await fetch(`https://api.yotta.io/v1${endpoint}`, {
+    ...options,
+    headers: {
+      'Authorization': `Bearer ${process.env.YOTTA_API_KEY}`,
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      ...options.headers,
+    },
+  });
+
+  if (response.ok) {
+    return response.status === 204 ? null : response.json();
+  }
+
+  const { error } = await response.json();
+
+  switch (error.code) {
+    case 'invalid_api_key':
+      // Stop immediately — the key is bad; no point retrying.
+      throw new Error(`Authentication failed: ${error.message}`);
+
+    case 'insufficient_scope':
+      // Stop immediately — the key lacks permissions; retrying won't help.
+      throw new Error(`Permission denied: ${error.message}`);
+
+    case 'validation_error':
+      // Surface field errors to the caller.
+      const fields = error.details.map(d => `${d.field}: ${d.message}`).join(', ');
+      throw new Error(`Validation failed — ${fields}`);
+
+    case 'rate_limit_exceeded':
+      // Handled upstream by your retry logic (see Rate Limits guide).
+      throw new Error('Rate limit exceeded. Retry after back-off.');
+
+    case 'internal_error':
+      // Transient — safe to retry with exponential back-off.
+      throw new Error(`Server error (${error.request_id}): ${error.message}`);
+
+    default:
+      throw new Error(`Unexpected API error [${error.code}]: ${error.message}`);
+  }
+}
+```
+
+<Warning>
+  Do not silently swallow errors or retry unconditionally. Retrying a `400`, `401`, `403`, or `422` response will never succeed and may exhaust your rate-limit budget.
+</Warning>

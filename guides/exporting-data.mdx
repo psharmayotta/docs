@@ -1,0 +1,152 @@
+---
+title: "Exporting and Downloading Your Yotta Workspace Data"
+sidebarTitle: "Export Data"
+description: "Learn how to export your Yotta workspace data as CSV, JSON, or PDF — via the dashboard or the API — including scheduled and on-demand export options."
+---
+
+Whether you need a snapshot of your projects for a stakeholder report, raw data for analysis, or a full backup before a migration, Yotta makes it straightforward to get your data out in the format that fits your workflow. You can trigger exports manually from the dashboard, automate them through the API, or set up a recurring schedule so fresh data is always ready when you need it.
+
+## Export formats
+
+Yotta supports three export formats, each optimized for a different use case:
+
+| Format | Best for |
+|---|---|
+| **CSV** | Spreadsheet analysis in Excel, Google Sheets, or similar tools. Compatible with most BI and data pipeline tools. |
+| **JSON** | Programmatic processing, data warehousing, or feeding into another system via API. Preserves full field structure and nested relationships. |
+| **PDF** | Shareable reports for stakeholders, clients, or auditors who need a formatted, read-only snapshot. |
+
+## Exporting via the dashboard
+
+The dashboard export flow is the quickest way to grab a one-off data export without writing any code.
+
+<Steps>
+  <Step title="Open workspace settings">
+    Click **Settings** in the left sidebar to open your workspace settings.
+  </Step>
+
+  <Step title="Navigate to Data Export">
+    Select the **Data Export** tab from the settings navigation.
+  </Step>
+
+  <Step title="Choose your format">
+    Select **CSV**, **JSON**, or **PDF** from the **Format** dropdown. If you select PDF, you'll also be prompted to choose a report template.
+  </Step>
+
+  <Step title="Select a date range">
+    Use the date range picker to filter exported records by creation or last-updated date. Leave both fields blank to export all data.
+
+    <Tip>
+      Narrowing your date range significantly reduces export processing time and file size for large workspaces.
+    </Tip>
+  </Step>
+
+  <Step title="Download your export">
+    Click **Export**. Yotta queues the export job and emails you a download link when it's ready. For smaller exports, the download link appears directly on the page within a few seconds. Click **Download** to save the file.
+  </Step>
+</Steps>
+
+## Exporting via API
+
+The API gives you full control over exports and lets you integrate data extraction into your own pipelines, scripts, or scheduled jobs.
+
+### Request an export
+
+Submit a `POST` request to `/v1/exports` to start an export job:
+
+<CodeGroup>
+  ```bash cURL
+  curl -X POST https://api.yotta.io/v1/exports \
+    -H "Authorization: Bearer YOUR_API_KEY" \
+    -H "Content-Type: application/json" \
+    -d '{
+      "format": "json",
+      "resource": "projects",
+      "workspace_id": "ws_abc123"
+    }'
+  ```
+
+  ```json Response
+  {
+    "id": "exp_def456",
+    "status": "pending",
+    "format": "json",
+    "resource": "projects",
+    "workspace_id": "ws_abc123",
+    "created_at": "2024-11-15T10:00:00Z"
+  }
+  ```
+
+  ```python Python
+  import requests
+
+  response = requests.post(
+      "https://api.yotta.io/v1/exports",
+      headers={
+          "Authorization": "Bearer YOUR_API_KEY",
+          "Content-Type": "application/json",
+      },
+      json={
+          "format": "json",
+          "resource": "projects",
+          "workspace_id": "ws_abc123",
+      },
+  )
+
+  export = response.json()
+  print(export["id"])  # exp_def456
+  ```
+</CodeGroup>
+
+### Poll for export status
+
+Large exports are processed asynchronously. Poll the export's status endpoint until the `status` field returns `ready`:
+
+<CodeGroup>
+  ```bash cURL
+  curl -X GET https://api.yotta.io/v1/exports/exp_def456 \
+    -H "Authorization: Bearer YOUR_API_KEY"
+  ```
+
+  ```json Response (ready)
+  {
+    "id": "exp_def456",
+    "status": "ready",
+    "format": "json",
+    "resource": "projects",
+    "workspace_id": "ws_abc123",
+    "download_url": "https://exports.yotta.io/exp_def456/projects.json?token=...",
+    "expires_at": "2024-11-17T10:00:00Z",
+    "created_at": "2024-11-15T10:00:00Z"
+  }
+  ```
+</CodeGroup>
+
+The `status` field transitions through three values:
+
+- `pending` — the job is queued.
+- `processing` — Yotta is generating the export file.
+- `ready` — the file is available at `download_url`.
+
+### Download the result
+
+Once `status` is `ready`, fetch the file directly from the `download_url` returned in the response. This URL is pre-signed and does not require your API key — simply pass it to `curl` or any HTTP client:
+
+```bash
+curl -L "<download_url from response>" \
+  -o projects.json
+```
+
+## Data retention
+
+<Note>
+  Export files are available for download for **48 hours** after the export job completes. After that, the `download_url` expires and the file is permanently deleted from Yotta's storage. Download your export promptly, or use the API to automate delivery to your own storage bucket.
+</Note>
+
+If you need an export that has expired, you can simply request a new one through the dashboard or API.
+
+## Scheduled exports
+
+For teams that need fresh data on a regular cadence, Yotta supports scheduled exports. Navigate to **Settings → Data Export → Scheduled Exports** and click **New Schedule** to configure a recurring job. You can set the frequency (daily, weekly, or monthly), the export format and resource type, and an email address or webhook URL to receive the download link automatically when each run completes.
+
+Scheduled exports follow the same 48-hour retention policy as on-demand exports, so ensure your delivery destination (email inbox or webhook handler) saves the file to permanent storage before the link expires.

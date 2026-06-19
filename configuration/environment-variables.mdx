@@ -1,0 +1,133 @@
+---
+title: "Using Environment Variables to Configure the Yotta API"
+sidebarTitle: "Environment Variables"
+description: "Securely store and access your Yotta API credentials using environment variables in your own application instead of hardcoding secrets."
+---
+
+When you build an application on top of the Yotta API, your API key is a sensitive credential that grants access to your workspace and its data. Instead of pasting it directly into your source code — where it can accidentally end up in version control or log files — store it as an environment variable and read it at runtime. This keeps your secrets out of your codebase and makes it easy to use different keys across development, staging, and production environments.
+
+## Setting your API key as an environment variable
+
+Choose the method that matches your local development environment.
+
+<Tabs>
+  <Tab title="macOS / Linux">
+    Run the following command in your terminal to set the variable for your current shell session:
+
+    ```bash
+    export YOTTA_API_KEY="your_api_key_here"
+    ```
+
+    To make it persist across sessions, add the same line to your shell profile (`~/.zshrc`, `~/.bashrc`, or equivalent) and reload it:
+
+    ```bash
+    source ~/.zshrc
+    ```
+  </Tab>
+  <Tab title="Windows (PowerShell)">
+    Set the variable for your current PowerShell session:
+
+    ```powershell
+    $env:YOTTA_API_KEY = "your_api_key_here"
+    ```
+
+    To persist it across sessions, use `[System.Environment]::SetEnvironmentVariable`:
+
+    ```powershell
+    [System.Environment]::SetEnvironmentVariable("YOTTA_API_KEY", "your_api_key_here", "User")
+    ```
+  </Tab>
+  <Tab title=".env file">
+    Most frameworks (Node.js with `dotenv`, Python with `python-dotenv`, etc.) can load variables from a `.env` file in your project root:
+
+    ```bash
+    # .env
+    YOTTA_API_KEY=your_api_key_here
+    YOTTA_BASE_URL=https://api.yotta.io/v1
+    YOTTA_TIMEOUT=30000
+    ```
+
+    Load the file at application startup according to your framework's conventions, then access the variables exactly as you would any other environment variable.
+  </Tab>
+</Tabs>
+
+## Reading the variable in your application
+
+Once the variable is set, read it in your application code with your language's standard library. Pass the resulting value to the Yotta client or include it in the `Authorization` header of your requests.
+
+<CodeGroup>
+  ```javascript Node.js
+  // Reads YOTTA_API_KEY from the process environment.
+  // Use a package like dotenv to load a .env file first:
+  //   require('dotenv').config();
+  const apiKey = process.env.YOTTA_API_KEY;
+
+  if (!apiKey) {
+    throw new Error("YOTTA_API_KEY is not set. Check your environment variables.");
+  }
+
+  // Pass it when initialising the Yotta client
+  const yotta = new YottaClient({ apiKey });
+  ```
+
+  ```python Python
+  import os
+
+  # Reads YOTTA_API_KEY from the environment.
+  # Use python-dotenv to load a .env file first:
+  #   from dotenv import load_dotenv; load_dotenv()
+  api_key = os.environ.get("YOTTA_API_KEY")
+
+  if not api_key:
+      raise EnvironmentError("YOTTA_API_KEY is not set. Check your environment variables.")
+
+  # Pass it when initialising the Yotta client
+  client = YottaClient(api_key=api_key)
+  ```
+
+  ```go Go
+  package main
+
+  import (
+      "fmt"
+      "os"
+  )
+
+  func main() {
+      // Reads YOTTA_API_KEY from the environment.
+      apiKey := os.Getenv("YOTTA_API_KEY")
+
+      if apiKey == "" {
+          panic("YOTTA_API_KEY is not set. Check your environment variables.")
+      }
+
+      // Pass it when initialising the Yotta client
+      client := yotta.NewClient(apiKey)
+      fmt.Println("Yotta client initialised successfully")
+  }
+  ```
+</CodeGroup>
+
+## Other configurable variables
+
+Beyond the API key, you can tune client behaviour with the following variables:
+
+| Variable | Description | Default |
+|---|---|---|
+| `YOTTA_API_KEY` | Your API authentication key, obtained from **Settings → API Keys** | *(required)* |
+| `YOTTA_BASE_URL` | Base URL for all API requests — override this to target a staging environment or a custom domain | `https://api.yotta.io/v1` |
+| `YOTTA_TIMEOUT` | Maximum time in milliseconds the client waits for an API response before aborting | `30000` |
+
+<Warning>
+  **Never commit your `.env` file to source control.** Add it to your `.gitignore` immediately after creating it:
+
+  ```bash
+  echo ".env" >> .gitignore
+  ```
+
+  If you accidentally commit a key, revoke it straight away in **Settings → API Keys** and generate a replacement.
+</Warning>
+
+<Tip>
+  In production, avoid `.env` files entirely and use a dedicated secrets manager such as AWS Secrets Manager, Google Cloud Secret Manager, HashiCorp Vault, or your hosting platform's built-in secrets store. These tools provide audit logs, automatic rotation, and fine-grained access control that flat files cannot offer.
+</Tip>

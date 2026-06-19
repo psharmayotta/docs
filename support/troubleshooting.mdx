@@ -1,0 +1,304 @@
+---
+title: "Troubleshooting Common Yotta API and Account Issues"
+sidebarTitle: "Troubleshooting"
+description: "Diagnose and fix common Yotta issues — authentication errors, rate limits, malformed requests, webhook failures, and account or billing problems."
+---
+
+Even well-built integrations occasionally run into errors. This guide walks you through the most common problems you may encounter with Yotta's API, webhooks, and account management, and shows you exactly how to resolve each one. If you work through a section and still can't find a fix, the support resources at the bottom of this page are here to help.
+
+---
+
+## Authentication Issues
+
+<AccordionGroup>
+  <Accordion title="I'm getting 401 Unauthorized">
+    A `401` response means Yotta couldn't authenticate your request. Work through this checklist:
+
+    1. **Verify your API key** — Confirm you're using the correct key and that you haven't accidentally copied extra whitespace.
+    2. **Check the header format** — Your request must include the key in the `Authorization` header using the `Bearer` scheme:
+
+    ```http
+    Authorization: Bearer YOUR_API_KEY
+    ```
+
+    3. **Check for expiry** — If your key has an expiration date set, it may have expired. Go to **Settings → API Keys** to verify.
+    4. **Confirm the key is active** — Keys that have been revoked return `401`. See [My API key stopped working](#my-api-key-stopped-working) below.
+
+    <Note>
+      Never send your API key as a query parameter. Yotta only accepts it in the `Authorization` header.
+    </Note>
+  </Accordion>
+
+  <Accordion title="I'm getting 403 Forbidden">
+    A `403` response means Yotta authenticated your request successfully but your API key doesn't have permission to perform the action you're attempting.
+
+    Check the scope of your current key under **Settings → API Keys**. If it's set to `read` but you're making a write operation, you need a new key with the `write` or `admin` scope.
+
+    <Steps>
+      <Step title="Open API Keys settings">
+        Navigate to **Settings → API Keys** in the Yotta dashboard.
+      </Step>
+      <Step title="Create a new key">
+        Click **New Key**, give it a name, and select the `write` or `admin` scope as required.
+      </Step>
+      <Step title="Update your integration">
+        Replace the old key in your application with the new one and retry your request.
+      </Step>
+    </Steps>
+
+    <Warning>
+      Avoid using `admin`-scoped keys for routine API calls. Prefer the least-privileged scope that meets your needs.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="My API key stopped working">
+    API keys can be manually revoked by any workspace Admin. If a key that was previously working suddenly returns `401`, it may have been revoked.
+
+    1. Go to **Settings → API Keys** and look for your key in the list.
+    2. Check whether its status is **Revoked** or **Expired**.
+    3. If so, click **New Key** to generate a replacement, then update your integration.
+
+    <Tip>
+      Set up key rotation reminders and use descriptive names (for example, `ci-pipeline-prod`) so you can track which key is used where.
+    </Tip>
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## API Request Issues
+
+<AccordionGroup>
+  <Accordion title="I'm getting 429 Too Many Requests">
+    A `429` response means you've exceeded your plan's rate limit. Yotta includes a `Retry-After` header in the response that tells you how many seconds to wait before retrying:
+
+    ```http
+    HTTP/1.1 429 Too Many Requests
+    Retry-After: 12
+    ```
+
+    Update your client to read this header and back off accordingly:
+
+    <CodeGroup>
+      ```javascript Node.js
+      if (response.status === 429) {
+        const retryAfter = parseInt(response.headers.get('Retry-After') || '5', 10);
+        await new Promise((resolve) => setTimeout(resolve, retryAfter * 1000));
+        // retry the request
+      }
+      ```
+
+      ```python Python
+      if response.status_code == 429:
+          retry_after = int(response.headers.get("Retry-After", 5))
+          time.sleep(retry_after)
+          # retry the request
+      ```
+    </CodeGroup>
+
+    To reduce how often you hit the limit:
+    - **Cache responses** for data that doesn't change frequently.
+    - **Reduce polling frequency** — use webhooks instead of polling the API for state changes.
+    - **Upgrade your plan** — Pro offers 1,000 req/min and 100,000 req/day; Enterprise plans offer custom limits.
+
+    | Plan       | Rate Limit         | Daily Limit     |
+    |------------|--------------------|-----------------|
+    | Free       | 100 requests/min   | 10,000 req/day  |
+    | Pro        | 1,000 requests/min | 100,000 req/day |
+    | Enterprise | Custom             | Custom          |
+  </Accordion>
+
+  <Accordion title="I'm getting 422 Unprocessable Entity">
+    A `422` response means your request reached the API but the body was malformed or missing required fields. Yotta returns an `error.details` array in the response body that pinpoints exactly which fields are invalid:
+
+    ```json
+    {
+      "error": {
+        "code": "VALIDATION_ERROR",
+        "message": "Request validation failed.",
+        "details": [
+          {
+            "field": "name",
+            "issue": "This field is required."
+          },
+          {
+            "field": "trigger.type",
+            "issue": "Must be one of: schedule, event, manual."
+          }
+        ]
+      }
+    }
+    ```
+
+    Inspect each entry in `error.details` and correct the corresponding field in your request body. Then cross-reference the [API Reference](/api-reference/overview) to confirm you're using the correct field names and value types.
+
+    <Note>
+      Make sure your request includes `Content-Type: application/json` and that the body is valid JSON.
+    </Note>
+  </Accordion>
+
+  <Accordion title="I'm getting 500 Internal Server Error">
+    A `500` response indicates an unexpected error on Yotta's side. Here's what to do:
+
+    1. **Check the status page** — Visit [https://status.yotta.io](https://status.yotta.io) to see if there is an active incident or degraded service affecting your region.
+    2. **Retry with exponential backoff** — Transient errors often resolve within seconds. Implement a short retry delay before giving up.
+    3. **Contact support** — If the error persists for more than a few minutes and no incident is listed on the status page, email [support@yotta.io](mailto:support@yotta.io) with your request ID (found in the `X-Request-Id` response header) so the team can investigate.
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Webhook Issues
+
+<AccordionGroup>
+  <Accordion title="My webhook endpoint isn't receiving events">
+    If events are being triggered in Yotta but your endpoint isn't receiving them, work through the following:
+
+    1. **Confirm the webhook is active** — Go to **Settings → Webhooks**, find your webhook, and verify its status is **Active**. If it's paused or disabled, click **Enable**.
+    2. **Verify the URL is publicly accessible** — Yotta must be able to reach your endpoint over the internet. Local `localhost` addresses won't work in production. Use a request inspection service such as [https://webhook.site](https://webhook.site) to confirm your URL is reachable from an external source.
+    3. **Check that your endpoint returns 2xx** — Yotta marks a delivery as failed if it receives a non-`2xx` response or times out (after 10 seconds). Return a `200 OK` as quickly as possible and process the payload asynchronously.
+    4. **Review delivery logs** — In **Settings → Webhooks**, click on your webhook to see recent delivery attempts and their response codes.
+
+    <Note>
+      Yotta retries failed deliveries up to **3 times** with increasing delays. Check the delivery log to see which attempt failed and what response code your endpoint returned.
+    </Note>
+  </Accordion>
+
+  <Accordion title="Webhook signature verification fails">
+    Yotta signs every webhook delivery using HMAC-SHA256 and includes the signature in the `X-Yotta-Signature` header, formatted as `sha256=<hex-digest>`. The most common cause of verification failures is computing the signature against a **parsed or re-serialized** JSON body instead of the **raw request bytes**.
+
+    Always use the raw request body exactly as received:
+
+    <CodeGroup>
+      ```javascript Node.js (Express)
+      const crypto = require('crypto');
+
+      // Use express.raw() — NOT express.json() — for this route
+      app.post('/webhook', express.raw({ type: 'application/json' }), (req, res) => {
+        const signature = req.headers['x-yotta-signature'];
+        const expected = 'sha256=' + crypto
+          .createHmac('sha256', process.env.YOTTA_WEBHOOK_SECRET)
+          .update(req.body) // req.body is a Buffer here
+          .digest('hex');
+
+        const sigBuffer = Buffer.from(signature ?? '', 'utf8');
+        const expBuffer = Buffer.from(expected, 'utf8');
+
+        if (
+          sigBuffer.length !== expBuffer.length ||
+          !crypto.timingSafeEqual(sigBuffer, expBuffer)
+        ) {
+          return res.status(401).send('Invalid signature');
+        }
+
+        res.sendStatus(200);
+      });
+      ```
+
+      ```python Python (Flask)
+      import hmac, hashlib, os
+      from flask import Flask, request
+
+      app = Flask(__name__)
+      YOTTA_WEBHOOK_SECRET = os.environ['YOTTA_WEBHOOK_SECRET']
+
+      @app.route('/webhook', methods=['POST'])
+      def webhook():
+          signature = request.headers.get('X-Yotta-Signature')
+          raw_body = request.get_data()  # raw bytes, not request.json
+          expected = 'sha256=' + hmac.new(
+              YOTTA_WEBHOOK_SECRET.encode(),
+              raw_body,
+              hashlib.sha256
+          ).hexdigest()
+
+          if not hmac.compare_digest(signature, expected):
+              return 'Invalid signature', 401
+
+          return '', 200
+      ```
+    </CodeGroup>
+
+    <Warning>
+      Never compare signatures with `==`. Use a constant-time comparison function — `crypto.timingSafeEqual` (Node.js) or `hmac.compare_digest` (Python) — to prevent timing attacks.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="I'm receiving duplicate webhook events">
+    Yotta guarantees **at-least-once delivery**, which means your endpoint may occasionally receive the same event more than once (for example, if a delivery timed out before Yotta received your `200` acknowledgement).
+
+    Make your webhook handler **idempotent** by tracking the `id` field included in every event payload:
+
+    ```json
+    {
+      "id": "evt_01HZ3K8MXQR2V9WNPB4TF6JDC",
+      "type": "workflow.completed",
+      "created_at": "2024-06-01T12:00:00Z",
+      "data": { ... }
+    }
+    ```
+
+    Store processed event IDs in your database and skip processing if the ID has already been seen:
+
+    ```javascript
+    async function handleEvent(event) {
+      const alreadyProcessed = await db.events.exists({ id: event.id });
+      if (alreadyProcessed) return; // deduplicate
+
+      await db.events.insert({ id: event.id });
+      // ... process the event
+    }
+    ```
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Account & Billing Issues
+
+<AccordionGroup>
+  <Accordion title="I can't invite more members">
+    If the **Invite** button is disabled or you see an error when inviting a new member, you've reached your plan's member limit:
+
+    | Plan       | Member Limit |
+    |------------|--------------|
+    | Free       | 5 members    |
+    | Pro        | 25 members   |
+    | Enterprise | Unlimited    |
+
+    To add more members, upgrade your plan under **Settings → Billing**. Changes take effect immediately after upgrading.
+  </Accordion>
+
+  <Accordion title="I can't create more projects">
+    Project limits follow the same plan structure as member limits:
+
+    | Plan       | Project Limit |
+    |------------|---------------|
+    | Free       | 3 projects    |
+    | Pro        | 50 projects   |
+    | Enterprise | Unlimited     |
+
+    Upgrade your plan under **Settings → Billing** to increase your project limit. If you're on the Enterprise plan and still hitting a limit, contact [support@yotta.io](mailto:support@yotta.io).
+  </Accordion>
+</AccordionGroup>
+
+---
+
+## Still Need Help?
+
+If none of the sections above resolved your issue, the following resources are available to you.
+
+<CardGroup cols={2}>
+  <Card title="Contact Support" icon="envelope" href="mailto:support@yotta.io">
+    Email the Yotta support team directly. Include your workspace ID and request ID for the fastest resolution.
+  </Card>
+  <Card title="Status Page" icon="signal" href="https://status.yotta.io">
+    Check for active incidents, scheduled maintenance, and historical uptime across all Yotta services.
+  </Card>
+  <Card title="API Reference" icon="code" href="/api-reference/overview">
+    Explore the full API reference, including request schemas, response formats, and error codes.
+  </Card>
+  <Card title="FAQ" icon="circle-question" href="/support/faq">
+    Browse quick answers to the most common questions about plans, workspaces, API keys, and more.
+  </Card>
+</CardGroup>

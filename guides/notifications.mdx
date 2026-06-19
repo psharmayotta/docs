@@ -1,0 +1,111 @@
+---
+title: "How to Configure Notifications in Yotta for Your Team"
+sidebarTitle: "Notifications"
+description: "Set up and customize Yotta notifications across email, Slack, and webhooks so your team stays informed without being overwhelmed by noise."
+---
+
+Staying informed about changes in your workspace is essential for fast-moving teams — but constant interruptions can derail deep work. Yotta's notification system gives you fine-grained control over which events generate alerts, which channels receive them, and who gets notified, so you can design a signal-to-noise ratio that works for your team.
+
+## Notification channels
+
+Yotta supports three notification channels out of the box. Each has different setup requirements and is suited to different use cases.
+
+| Channel | Setup required | Notes |
+|---|---|---|
+| Email | None — built in | Sent to the user's registered email address. Best for low-frequency, high-importance events. |
+| Slack | Slack integration | Requires connecting your Slack workspace. Supports routing to specific channels. |
+| Webhook | Custom URL | Sends an HTTP POST to any URL you control. Use this for custom alerting systems or third-party tools not natively supported. |
+
+## Configuring email notifications
+
+Email notifications are available immediately — no integration setup needed. You configure which events trigger emails at both the workspace level (affecting all members) and at the individual user level.
+
+<Steps>
+  <Step title="Open notification settings">
+    Go to **Settings** in the left sidebar and select the **Notifications** tab.
+  </Step>
+
+  <Step title="Select the email channel">
+    Under **Channels**, confirm that **Email** is toggled on. It is enabled by default for all workspaces.
+  </Step>
+
+  <Step title="Choose events to send via email">
+    Browse the list of notification events and enable or disable each one for the email channel. Changes apply to the workspace default — individual members can override these preferences from their own profile settings.
+  </Step>
+
+  <Step title="Save your configuration">
+    Click **Save Changes**. New email notifications start routing according to your updated configuration immediately.
+  </Step>
+</Steps>
+
+## Configuring Slack notifications
+
+Before you can route notifications to Slack, you need to connect your Slack workspace to Yotta.
+
+<Steps>
+  <Step title="Connect the Slack integration">
+    Navigate to **Settings → Integrations** and click **Connect** next to Slack. You will be redirected to Slack's OAuth flow. Authorize Yotta to post messages to your workspace, then return to Yotta.
+
+    <Note>
+      You need to be a Slack workspace admin (or have permission to install apps) to complete the OAuth flow. If you don't have that access, ask your Slack admin to complete this step.
+    </Note>
+  </Step>
+
+  <Step title="Pick a target channel">
+    After connecting, return to **Settings → Notifications** and select the **Slack** channel tab. Choose the Slack channel where Yotta should post notifications (e.g., `#yotta-alerts` or `#project-updates`).
+
+    <Tip>
+      Create a dedicated Slack channel for Yotta notifications to keep your general channels clean. You can set up multiple automations to route different event types to different channels.
+    </Tip>
+  </Step>
+
+  <Step title="Choose events to route to Slack">
+    Enable the specific events you want to post to Slack. For team-wide awareness, events like `project.status_changed` and `automation.triggered` work well here.
+  </Step>
+
+  <Step title="Save and test">
+    Click **Save Changes**, then click **Send Test Message** to confirm Yotta can post to your chosen channel. You should see a test notification appear in Slack within a few seconds.
+  </Step>
+</Steps>
+
+## Notification events
+
+Yotta emits the following events that you can subscribe to across any supported channel:
+
+<AccordionGroup>
+  <Accordion title="project.created">
+    Fires when a new project is created in the workspace. The notification includes the project name, creator, and a direct link to open the project.
+  </Accordion>
+
+  <Accordion title="project.status_changed">
+    Fires when a project's status field is updated. The notification includes the project name, the previous status, and the new status, giving recipients full context at a glance.
+  </Accordion>
+
+  <Accordion title="member.added">
+    Fires when a new member joins the workspace or a project. Useful for auditing access changes and keeping team leads aware of who is joining.
+  </Accordion>
+
+  <Accordion title="automation.triggered">
+    Fires each time an automation runs successfully. You can use this event to build an audit trail of automated activity in a dedicated Slack channel or external logging system.
+  </Accordion>
+
+  <Accordion title="webhook.failed">
+    Fires when an outbound webhook call fails — for example, if your external endpoint returns a non-2xx response. Subscribe to this event on at least one channel to catch integration failures quickly before they affect your workflows.
+
+    <Warning>
+      If `webhook.failed` events are going unnoticed, your automations may be silently dropping data. We strongly recommend routing this event to a monitored Slack channel or a dedicated on-call email address.
+    </Warning>
+  </Accordion>
+</AccordionGroup>
+
+## Managing notification preferences
+
+Yotta maintains two layers of notification preferences: **workspace-level defaults** set by admins, and **per-user overrides** set by individual members.
+
+Workspace defaults apply to everyone unless a user has explicitly changed their own preferences. Individual members can visit **Profile → Notification Preferences** to mute specific events, switch channels, or opt out of non-critical notifications entirely — without affecting what other members receive.
+
+This two-layer model lets admins ensure critical events (like `webhook.failed`) always reach someone, while giving individual contributors the freedom to reduce noise for events that aren't relevant to their day-to-day work.
+
+<Tip>
+  For fully custom notification channels — such as PagerDuty, Microsoft Teams, or your own internal tooling — configure a webhook endpoint in **Settings → Notifications → Webhook** and route events to it. Your endpoint will receive an HTTP POST with a JSON payload describing the event, including a signature header you can use to verify the request.
+</Tip>

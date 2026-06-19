@@ -1,0 +1,206 @@
+---
+title: "Configuring and Receiving Yotta Webhook Notifications"
+sidebarTitle: "Webhooks"
+description: "Set up Yotta webhooks to receive real-time HTTP notifications when events happen in your workspace, and verify webhook payloads securely."
+---
+
+Yotta can push real-time notifications to your own server the moment something significant happens in your workspace — a project status change, a new team member joining, an automation failing. These outgoing HTTP requests are called webhooks, and they let your application react to Yotta events instantly without polling the API.
+
+## How webhooks work
+
+When a subscribed event occurs in your workspace, Yotta constructs a JSON payload describing the event and sends an HTTP `POST` request to the URL you registered. Your server receives the request, optionally verifies the signature to confirm it came from Yotta, processes the payload, and responds with any `2xx` status code to acknowledge delivery.
+
+The full flow looks like this:
+
+1. An event occurs in Yotta (e.g. a project changes status).
+2. Yotta signs the payload with your webhook secret and sends a `POST` request to your endpoint URL.
+3. Your server receives the request and reads the body.
+4. Your server verifies the `X-Yotta-Signature` header against the payload.
+5. Your server processes the event and returns `HTTP 200 OK`.
+
+Yotta considers delivery successful only when it receives a `2xx` response. Any other response code — or a timeout — is treated as a failure and triggers the retry policy.
+
+## Creating a webhook
+
+### Via the dashboard
+
+<Steps>
+  <Step title="Open Webhook settings">
+    In the Yotta dashboard, navigate to **Settings → Webhooks** and click **New Webhook**.
+  </Step>
+  <Step title="Enter your endpoint URL">
+    Type or paste the full HTTPS URL where you want Yotta to send events (e.g. `https://yourapp.com/webhooks/yotta`). Yotta requires HTTPS for all webhook endpoints.
+  </Step>
+  <Step title="Choose events">
+    Select the events you want to subscribe to from the list. You can subscribe to individual events or choose **Send all events** to receive everything.
+  </Step>
+  <Step title="Save and copy the secret">
+    Click **Save**. Yotta generates a **webhook secret** — copy it now and store it securely. You will use it to verify incoming payloads. The secret is shown only once.
+  </Step>
+</Steps>
+
+### Via the API
+
+Send a `POST` request to `/v1/webhooks` with your endpoint URL and the list of events you want to subscribe to:
+
+```bash
+curl -X POST https://api.yotta.io/v1/webhooks \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "url": "https://yourapp.com/webhooks/yotta",
+    "events": ["project.created", "project.status_changed"],
+    "workspace_id": "ws_abc123"
+  }'
+```
+
+A successful response returns the new webhook object including its `id` and the generated `secret`. Store the `secret` value — it is returned only in this response and is required for signature verification.
+
+## Webhook events
+
+Subscribe to any combination of the following events:
+
+| Event | Description |
+|---|---|
+| `project.created` | A new project was created in the workspace |
+| `project.updated` | A project's details (name, description, settings) were updated |
+| `project.deleted` | A project was permanently deleted |
+| `project.status_changed` | A project moved from one status to another (e.g. active → archived) |
+| `member.invited` | A new member was invited to the workspace |
+| `member.removed` | A member was removed from the workspace |
+| `member.role_changed` | A member's role was updated (e.g. member → admin) |
+| `automation.triggered` | An automation ran successfully |
+| `automation.failed` | An automation encountered an error during execution |
+| `export.completed` | A data export finished and is ready to download |
+
+## Webhook payload
+
+Every webhook Yotta sends shares the same top-level structure, regardless of the event type. The `data` field contains the event-specific resource.
+
+```json
+{
+  "id": "evt_01hx4k9mz3fqr7vbn2c8dpw6ej",
+  "event": "project.status_changed",
+  "created_at": "2024-06-15T10:32:00Z",
+  "workspace_id": "ws_abc123",
+  "data": {
+    "project_id": "proj_7yt3nm1kd0",
+    "name": "Q3 Marketing Campaign",
+    "previous_status": "active",
+    "new_status": "archived",
+    "changed_by": "user_9pq2wl8rzx"
+  }
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | Unique identifier for this event delivery |
+| `event` | string | The event name that triggered this webhook |
+| `created_at` | string (ISO 8601) | Timestamp of when the event occurred |
+| `workspace_id` | string | The workspace in which the event occurred |
+| `data` | object | Resource-specific payload for the event type |
+
+## Verifying webhook signatures
+
+Yotta signs every webhook payload using **HMAC-SHA256** and includes the signature in the `X-Yotta-Signature` request header. Always verify this signature before processing the payload — it confirms the request genuinely came from Yotta and the body has not been tampered with.
+
+The signature is computed as:
+
+```
+HMAC-SHA256(webhook_secret, raw_request_body)
+```
+
+Compare the result (hex-encoded) against the value in the `X-Yotta-Signature` header. Use a constant-time comparison function to prevent timing attacks.
+
+<CodeGroup>
+  ```javascript Node.js
+  const crypto = require("crypto");
+
+  function verifyYottaSignature(rawBody, signature, secret) {
+    const expected = crypto
+      .createHmac("sha256", secret)
+      .update(rawBody) // rawBody must be the raw Buffer, not a parsed object
+      .digest("hex");
+
+    // Use timingSafeEqual to prevent timing attacks
+    const expectedBuf = Buffer.from(expected, "hex");
+    const receivedBuf = Buffer.from(signature, "hex");
+
+    if (expectedBuf.length !== receivedBuf.length) return false;
+    return crypto.timingSafeEqual(expectedBuf, receivedBuf);
+  }
+
+  // Express.js example
+  app.post("/webhooks/yotta", express.raw({ type: "application/json" }), (req, res) => {
+    const signature = req.headers["x-yotta-signature"];
+    const secret = process.env.YOTTA_WEBHOOK_SECRET;
+
+    if (!verifyYottaSignature(req.body, signature, secret)) {
+      return res.status(401).send("Invalid signature");
+    }
+
+    const event = JSON.parse(req.body);
+    console.log("Received event:", event.event);
+
+    res.sendStatus(200);
+  });
+  ```
+
+  ```python Python
+  import hashlib
+  import hmac
+  import os
+  from flask import Flask, request, abort
+
+  app = Flask(__name__)
+
+  def verify_yotta_signature(raw_body: bytes, signature: str, secret: str) -> bool:
+      expected = hmac.new(
+          secret.encode("utf-8"),
+          raw_body,
+          hashlib.sha256
+      ).hexdigest()
+      # Use hmac.compare_digest to prevent timing attacks
+      return hmac.compare_digest(expected, signature)
+
+  @app.route("/webhooks/yotta", methods=["POST"])
+  def handle_webhook():
+      signature = request.headers.get("X-Yotta-Signature", "")
+      secret = os.environ.get("YOTTA_WEBHOOK_SECRET")
+
+      if not verify_yotta_signature(request.get_data(), signature, secret):
+          abort(401, "Invalid signature")
+
+      event = request.get_json()
+      print(f"Received event: {event['event']}")
+
+      return "", 200
+  ```
+</CodeGroup>
+
+<Warning>
+  Always read the **raw request body bytes** before parsing JSON when computing the signature. Parsing the body first and then re-serialising it can change whitespace or key order, causing the signature check to fail even for legitimate payloads.
+</Warning>
+
+## Retries and failures
+
+<Note>
+  If your endpoint does not respond with a `2xx` status code within **10 seconds**, or returns an error, Yotta automatically retries the delivery up to **3 more times** using exponential backoff:
+
+  - **1st retry** — 1 minute after the initial failure
+  - **2nd retry** — 5 minutes after the 1st retry
+  - **3rd retry** — 30 minutes after the 2nd retry
+
+  After all retries are exhausted, the event is marked as failed. You can view failed deliveries and manually trigger a re-delivery from **Settings → Webhooks → [your webhook] → Recent Deliveries**.
+
+  Design your endpoint to be **idempotent** — the same event may be delivered more than once, so processing it multiple times should produce the same result.
+</Note>
+
+## Testing webhooks
+
+<Tip>
+  Before pointing Yotta at your production server, use a free tool like [webhook.site](https://webhook.site) or [Beeceptor](https://beeceptor.com) to inspect payloads in real time. These services give you a temporary public URL you can register as a webhook endpoint — every request Yotta sends will appear in your browser instantly, showing headers, body, and timing.
+
+  For local development, use a tunnelling tool such as **ngrok** or **Cloudflare Tunnel** to expose your `localhost` port to the internet, then register that tunnel URL as your webhook endpoint in Yotta.
+</Tip>

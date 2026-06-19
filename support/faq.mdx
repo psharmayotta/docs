@@ -1,0 +1,125 @@
+---
+title: "Frequently Asked Questions About Using Yotta"
+sidebarTitle: "FAQ"
+description: "Find quick answers to the most common questions about Yotta's plans, API keys, workspaces, data export, SSO, webhooks, and support."
+---
+
+Yotta is designed to be straightforward, but you may have questions as you get started or scale your usage. This page covers the most common topics — from account setup and billing to API keys and webhooks. If you don't find what you're looking for here, reach out to the team at support@yotta.io.
+
+## Account & Access
+
+<AccordionGroup>
+  <Accordion title="How do I sign up for Yotta?">
+    Visit [https://app.yotta.io](https://app.yotta.io) and click **Sign Up**. Enter your email address and choose a password to create your account. Once you confirm your email, you'll be taken directly to your new workspace dashboard.
+  </Accordion>
+
+  <Accordion title="Is there a free plan?">
+    Yes. Yotta offers a free tier that includes up to **3 projects** and **5 members** — no credit card required. If you need more projects, members, or higher API rate limits, you can upgrade to the Pro or Enterprise plan at any time from **Settings → Billing**.
+  </Accordion>
+
+  <Accordion title="How do I reset my password?">
+    On the Yotta login page, click **Forgot password** and enter your email address. You'll receive a reset link within a few minutes. If you don't see the email, check your spam folder or contact support@yotta.io.
+  </Accordion>
+
+  <Accordion title="Can I belong to multiple workspaces?">
+    Yes. A single Yotta account can belong to an unlimited number of workspaces. Switch between them at any time using the workspace selector in the top-left corner of the dashboard. Each workspace has its own members, projects, and billing.
+  </Accordion>
+</AccordionGroup>
+
+## API Keys
+
+<AccordionGroup>
+  <Accordion title="How do I generate an API key?">
+    Navigate to **Settings → API Keys** and click **New Key**. Give the key a descriptive name (for example, `production-backend`) and select the appropriate scope — `read`, `write`, or `admin`. Copy the key immediately after creation; it will not be shown again.
+
+    <Warning>
+      Store your API key securely. Never commit it to source control or expose it in client-side code.
+    </Warning>
+  </Accordion>
+
+  <Accordion title="What is my API rate limit?">
+    Rate limits depend on your plan:
+
+    | Plan       | Rate Limit         | Daily Limit     |
+    |------------|--------------------|-----------------|
+    | Free       | 100 requests/min   | 10,000 req/day  |
+    | Pro        | 1,000 requests/min | 100,000 req/day |
+    | Enterprise | Custom             | Custom          |
+
+    When you exceed your limit, Yotta returns a `429 Too Many Requests` response. Check the `Retry-After` header to know when you can resume sending requests.
+
+    <Tip>
+      If you're on the Free plan and frequently hitting the limit, consider upgrading to Pro or caching responses on your end.
+    </Tip>
+  </Accordion>
+</AccordionGroup>
+
+## Team Management
+
+<AccordionGroup>
+  <Accordion title="How do I invite team members?">
+    Go to **Settings → Members** and click **Invite**. Enter the person's email address and select a role (`Viewer`, `Editor`, or `Admin`). They'll receive an invitation email with a link to join your workspace.
+
+    <Note>
+      The number of members you can invite depends on your plan. The Free tier supports up to 5 members.
+    </Note>
+  </Accordion>
+</AccordionGroup>
+
+## Data & Export
+
+<AccordionGroup>
+  <Accordion title="Can I export my data?">
+    Yes. You have two ways to export your data:
+
+    - **Dashboard:** Go to **Settings → Data Export** and click **Request Export**. You'll receive a download link by email once the export is ready.
+    - **API:** Send a `POST` request to the `/v1/exports` endpoint. See the [API Reference](/api-reference/overview) for the full schema.
+
+    Exports are provided as a compressed JSON archive.
+  </Accordion>
+</AccordionGroup>
+
+## Workspace Settings
+
+<AccordionGroup>
+  <Accordion title="How do I delete my workspace?">
+    Go to **Settings → Danger Zone** and click **Delete Workspace**. You'll be prompted to type the workspace name to confirm.
+
+    <Warning>
+      Deleting a workspace is **permanent and irreversible**. All projects, members, API keys, and data associated with the workspace will be removed immediately. Export your data before proceeding.
+    </Warning>
+  </Accordion>
+</AccordionGroup>
+
+## Security & SSO
+
+<AccordionGroup>
+  <Accordion title="Does Yotta support SSO?">
+    Yes. Single Sign-On (SSO) via **SAML 2.0** is available on the Enterprise plan. To configure SSO for your organization, go to **Settings → Security → SSO** and follow the setup wizard, or contact support@yotta.io for guided onboarding.
+  </Accordion>
+</AccordionGroup>
+
+## Webhooks
+
+<AccordionGroup>
+  <Accordion title="How do webhooks work?">
+    When a subscribed event occurs in Yotta (for example, a workflow completes or a member joins), Yotta sends an HTTP `POST` request containing a JSON payload to the URL you configured. Your endpoint should return a `2xx` status code to acknowledge receipt. Yotta will retry failed deliveries up to **3 times**.
+
+    Every delivery includes an `X-Yotta-Signature` header containing an HMAC-SHA256 signature of the raw request body, computed using your webhook secret. Verify this signature on every request to confirm the payload came from Yotta and was not tampered with. See the [Webhooks documentation](/api-reference/webhooks) for full details on payload structure and signature verification.
+  </Accordion>
+</AccordionGroup>
+
+## Support
+
+<AccordionGroup>
+  <Accordion title="How do I contact support?">
+    You can reach the Yotta support team in two ways:
+
+    - **Email:** Send a message to [support@yotta.io](mailto:support@yotta.io). Include your workspace ID and a description of the issue for the fastest response.
+    - **In-app chat:** Click the chat icon in the bottom-right corner of the Yotta dashboard to start a conversation directly with the support team.
+
+    <Tip>
+      For urgent production issues, use the in-app chat — it has a faster response time than email.
+    </Tip>
+  </Accordion>
+</AccordionGroup>

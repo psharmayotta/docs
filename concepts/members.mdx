@@ -1,0 +1,156 @@
+---
+title: "Members: Invite and Manage Your Workspace Team in Yotta"
+sidebarTitle: "Members"
+description: "Learn how Yotta's four member roles control access across your workspace, and how to invite, update, and remove team members via dashboard or API."
+---
+
+Members are the people who collaborate inside your Yotta workspaces. Every person who needs access to a workspace — whether a full-time teammate, a contractor, or a stakeholder who only needs to view reports — must be invited as a member. Each member is assigned a role that precisely controls what they can see and do, ensuring your data stays secure as your team grows.
+
+## Member roles
+
+Yotta uses four roles to cover the full spectrum of access needs. Assign the most restrictive role that still lets someone do their job.
+
+| Role   | Permissions                                                                                         |
+|--------|-----------------------------------------------------------------------------------------------------|
+| Owner  | Full access to all workspace features, including billing management and permanent workspace deletion. Only one Owner is permitted per workspace. |
+| Admin  | Can manage members, create and delete projects, and change workspace settings. Cannot access billing or delete the workspace. |
+| Member | Can create and edit projects and tasks within projects they have been granted access to. Cannot modify workspace-level settings or manage other members. |
+| Viewer | Read-only access to all projects and tasks they have been granted access to. Cannot create, edit, or delete any content. |
+
+## Inviting members
+
+<Steps>
+  <Step title="Open workspace settings">
+    Click your workspace name in the top-left corner of the dashboard, then select **Settings**.
+  </Step>
+  <Step title="Navigate to the Members tab">
+    Select **Members** from the left-hand settings navigation to see everyone currently in your workspace.
+  </Step>
+  <Step title="Click Invite">
+    Select the **Invite Member** button in the top-right corner of the Members page.
+  </Step>
+  <Step title="Enter the invitee's email address">
+    Type the email address of the person you want to add. You can invite multiple people at once by entering a comma-separated list of addresses.
+  </Step>
+  <Step title="Choose a role">
+    Select the appropriate role from the dropdown. You can change this role at any time after the invitation is accepted.
+  </Step>
+  <Step title="Send the invitation">
+    Click **Send Invite**. Yotta emails each invitee a secure link that expires after 72 hours. Until they accept, their status shows as **Pending** in the Members list.
+  </Step>
+</Steps>
+
+## Managing member access
+
+To change a member's role, navigate to **Settings → Members**, find the member in the list, and select a new role from the role dropdown next to their name. The change takes effect immediately — no confirmation email is sent.
+
+To remove a member, click the **⋯** menu next to their name and select **Remove from Workspace**. Removing a member revokes their access instantly. Any tasks or projects they owned are preserved and automatically reassigned to the workspace Owner. You can re-invite a removed member at any time using the standard invitation flow.
+
+<Accordion title="What happens to a removed member's API tokens?">
+  Personal API tokens belonging to a removed member are invalidated immediately upon removal. Any automated processes or integrations using those tokens will begin receiving `401 Unauthorized` errors. Make sure to rotate affected API keys before removing a member who has active integrations.
+</Accordion>
+
+## Member limits
+
+<Tip>
+  The number of members you can invite depends on your workspace plan. If you reach your plan's member limit, you'll need to upgrade before sending new invitations. Check your current usage at any time under **Settings → Billing → Usage**. Annual plans include a higher default member allowance than monthly plans at the same tier.
+</Tip>
+
+## Members API
+
+Use the following endpoints to manage workspace membership programmatically. All requests require a Bearer token in the `Authorization` header.
+
+### List members
+
+Retrieve all members of a workspace.
+
+```bash
+curl "https://api.yotta.io/v1/workspaces/ws_abc123/members" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+**Response — `200 OK`**
+
+```json
+{
+  "data": [
+    {
+      "id": "mbr_001",
+      "user_id": "usr_def456",
+      "email": "alice@example.com",
+      "name": "Alice Johnson",
+      "role": "admin",
+      "status": "active",
+      "joined_at": "2024-01-20T10:30:00Z"
+    },
+    {
+      "id": "mbr_002",
+      "user_id": null,
+      "email": "bob@example.com",
+      "name": null,
+      "role": "member",
+      "status": "pending",
+      "joined_at": null
+    }
+  ]
+}
+```
+
+### Invite a member
+
+Send an invitation email to a new member and assign them a role.
+
+```bash
+curl -X POST https://api.yotta.io/v1/workspaces/ws_abc123/members \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"email": "bob@example.com", "role": "member"}'
+```
+
+**Response — `201 Created`**
+
+```json
+{
+  "id": "mbr_002",
+  "email": "bob@example.com",
+  "role": "member",
+  "status": "pending",
+  "invited_at": "2024-03-14T09:00:00Z"
+}
+```
+
+### Update a member's role
+
+Change the role of an existing member by their membership ID.
+
+```bash
+curl -X PATCH https://api.yotta.io/v1/workspaces/ws_abc123/members/mbr_002 \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"role": "admin"}'
+```
+
+**Response — `200 OK`**
+
+```json
+{
+  "id": "mbr_002",
+  "email": "bob@example.com",
+  "role": "admin",
+  "status": "active",
+  "updated_at": "2024-03-15T11:00:00Z"
+}
+```
+
+### Remove a member
+
+Revoke a member's access to the workspace immediately.
+
+```bash
+curl -X DELETE https://api.yotta.io/v1/workspaces/ws_abc123/members/mbr_002 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+**Response — `204 No Content`**
+
+A `204` response confirms the member was removed and their access revoked. Any personal API tokens they held are invalidated at the same moment.

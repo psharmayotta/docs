@@ -1,0 +1,102 @@
+---
+title: "Yotta REST API – Complete Reference and Overview"
+sidebarTitle: "Overview"
+description: "Explore the Yotta REST API. All endpoints live at https://api.yotta.io/v1 and communicate exclusively using JSON request and response bodies."
+---
+
+The Yotta REST API gives you programmatic access to every resource in your Yotta account — workspaces, projects, members, and webhooks. Every request targets `https://api.yotta.io/v1`, and every request and response body uses JSON. Whether you are building an internal integration or embedding Yotta into a product, the API exposes the same capabilities available in the dashboard.
+
+## Base URL
+
+All API requests must use HTTPS. Plain HTTP requests are rejected.
+
+```
+https://api.yotta.io/v1
+```
+
+## API Versioning
+
+The current stable version is **v1**, reflected in the base URL. Yotta follows a backward-compatibility policy within a major version — additive changes such as new fields or new endpoints are made without notice. Any breaking changes (field removals, renamed resources, changed behavior) are announced at least 30 days in advance via email and the [Yotta changelog](https://yotta.io/changelog).
+
+<Note>
+  Pin your integration to `/v1` explicitly. When a new major version ships, both versions run in parallel for a deprecation period so you have time to migrate.
+</Note>
+
+## Request Format
+
+Include the following headers on every request.
+
+| Header | Required | Description |
+|---|---|---|
+| `Authorization` | **Yes** | Your API key, formatted as `Bearer {key}` |
+| `Content-Type` | **Yes** (POST / PATCH) | Must be `application/json` when sending a request body |
+| `Accept` | No | Set to `application/json` (this is already the default) |
+
+## Response Format
+
+Every response from the Yotta API wraps its payload in a consistent JSON envelope. The `data` field contains the resource or collection you requested, and the `meta` field carries metadata you can use for logging and debugging — including a unique `request_id` you should include when contacting support.
+
+```json
+{
+  "data": { "..." : "..." },
+  "meta": {
+    "request_id": "req_abc123",
+    "timestamp": "2024-01-15T10:30:00Z"
+  }
+}
+```
+
+## Pagination
+
+List endpoints use **cursor-based pagination**. Rather than page numbers, each response returns an opaque `next_cursor` value you pass in the next request. This approach is stable even when records are added or removed between requests.
+
+Pass the `cursor` and `limit` query parameters to control traversal:
+
+```
+GET https://api.yotta.io/v1/projects?limit=25&cursor=cur_xyz789
+```
+
+| Parameter | Type | Description |
+|---|---|---|
+| `limit` | integer | Number of records to return. Maximum is `100`; default is `20`. |
+| `cursor` | string | Opaque cursor returned by the previous response. Omit on the first request. |
+
+A paginated response looks like this:
+
+```json
+{
+  "data": [
+    { "id": "proj_1", "name": "Alpha" },
+    { "id": "proj_2", "name": "Beta" }
+  ],
+  "meta": {
+    "request_id": "req_abc123",
+    "timestamp": "2024-01-15T10:30:00Z",
+    "next_cursor": "cur_xyz789",
+    "has_more": true
+  }
+}
+```
+
+When `has_more` is `false`, you have retrieved the final page. The `next_cursor` field will be `null`.
+
+<Tip>
+  Store the latest `next_cursor` value as you page through results. If your process is interrupted, you can resume from the last cursor rather than starting over.
+</Tip>
+
+## Available Endpoints
+
+<CardGroup cols={2}>
+  <Card title="Workspaces" icon="building" href="/api-reference/workspaces">
+    Create and manage top-level workspaces that contain your projects and team members.
+  </Card>
+  <Card title="Projects" icon="folder" href="/api-reference/projects">
+    Organize work into projects, assign members, and configure workflow automation.
+  </Card>
+  <Card title="Members" icon="users" href="/api-reference/members">
+    Invite team members, manage roles and permissions across workspaces and projects.
+  </Card>
+  <Card title="Webhooks" icon="webhook" href="/api-reference/webhooks">
+    Subscribe to real-time events and receive HTTP callbacks when resources change.
+  </Card>
+</CardGroup>

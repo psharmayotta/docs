@@ -1,0 +1,146 @@
+---
+title: "Integrations: Connect Yotta to Your Existing Tools"
+sidebarTitle: "Integrations"
+description: "Connect Yotta to Slack, GitHub, Zapier, and Jira with built-in integrations configured at the workspace level via dashboard or API."
+---
+
+Integrations let you connect Yotta to the tools your team already uses, so your workflow stays in sync without manual updates or context switching. Every integration is configured at the workspace level, meaning all members of a workspace share access to the connected tools, and permissions are managed centrally by workspace Admins and Owners.
+
+## Available integrations
+
+<CardGroup cols={2}>
+  <Card title="Slack" icon="slack">
+    Receive real-time notifications in any Slack channel when tasks are created, completed, or updated. Configure per-project notification rules to keep the right channels informed without noise.
+  </Card>
+  <Card title="GitHub" icon="github">
+    Link Yotta projects directly to GitHub repositories. Automatically update task statuses when pull requests are merged and surface Yotta task references inside GitHub issues and PRs.
+  </Card>
+  <Card title="Zapier" icon="bolt">
+    Trigger Zapier automations from Yotta events or push data into Yotta from thousands of other apps. Build no-code workflows that span your entire tool stack without writing a single line of code.
+  </Card>
+  <Card title="Jira" icon="ticket">
+    Keep Yotta tasks and Jira issues in two-way sync. Changes made in either platform are reflected in the other within seconds, so your engineering and operations teams always see the same picture.
+  </Card>
+</CardGroup>
+
+## Connecting an integration
+
+<Steps>
+  <Step title="Open workspace settings">
+    Click your workspace name in the top-left corner of the dashboard and select **Settings**.
+  </Step>
+  <Step title="Go to the Integrations tab">
+    Select **Integrations** from the left-hand settings navigation to see all available integrations and their current connection status.
+  </Step>
+  <Step title="Browse and select an integration">
+    Scroll through the integrations catalog or use the search bar to find the tool you want to connect, then click its card.
+  </Step>
+  <Step title="Click Connect">
+    Select the **Connect** button on the integration detail page. Yotta will display a summary of the permissions it will request before proceeding.
+  </Step>
+  <Step title="Authorize access">
+    You'll be redirected to the third-party app's authorization screen. Log in if prompted, review the requested scopes, and click **Authorize** (or the equivalent button in that app's UI) to complete the connection.
+  </Step>
+</Steps>
+
+## Integration permissions
+
+<Note>
+  Yotta uses OAuth 2.0 to connect with third-party services and requests only the minimum scopes needed for each integration to function. For example, the Slack integration requests permission to post messages but never to read private channel history. You can review the exact scopes Yotta requests for each integration on its detail page before authorizing. If you revoke permissions inside the third-party app, the integration will stop working and you will need to reconnect it from **Settings → Integrations**.
+</Note>
+
+## Disconnecting integrations
+
+To disconnect an integration, navigate to **Settings → Integrations**, open the connected integration's detail page, and click **Disconnect**. Yotta immediately revokes its access token and stops sending or receiving data from that service. Historical data synced before disconnection is not deleted — it remains in Yotta and in the third-party tool independently. You can reconnect the integration at any time by following the connection steps above.
+
+## Webhooks vs. integrations
+
+<Tip>
+  **Built-in integrations** are the fastest way to connect Yotta to a supported tool — they require no coding and are maintained by the Yotta team. Use them whenever your target tool appears in the integrations catalog.
+
+  **Webhooks** are the right choice when you need to connect Yotta to a custom system, a tool not yet in the catalog, or when you need fine-grained control over the payload and delivery logic. Configure outbound webhooks per project under **Project Settings → Webhooks**. See the [Webhooks guide](/configuration/webhooks) for full details.
+</Tip>
+
+## Integrations API
+
+Use the following endpoints to inspect and manage integrations programmatically. All requests require a Bearer token in the `Authorization` header.
+
+### List integrations
+
+Retrieve the connection status of all integrations for a workspace.
+
+```bash
+curl "https://api.yotta.io/v1/workspaces/ws_abc123/integrations" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+**Response — `200 OK`**
+
+```json
+{
+  "data": [
+    {
+      "name": "slack",
+      "status": "connected",
+      "connected_at": "2024-02-01T08:00:00Z",
+      "connected_by": "usr_def456"
+    },
+    {
+      "name": "github",
+      "status": "disconnected",
+      "connected_at": null,
+      "connected_by": null
+    },
+    {
+      "name": "zapier",
+      "status": "disconnected",
+      "connected_at": null,
+      "connected_by": null
+    },
+    {
+      "name": "jira",
+      "status": "disconnected",
+      "connected_at": null,
+      "connected_by": null
+    }
+  ]
+}
+```
+
+### Get an integration
+
+Retrieve connection details and configuration for a specific integration.
+
+```bash
+curl "https://api.yotta.io/v1/workspaces/ws_abc123/integrations/slack" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+**Response — `200 OK`**
+
+```json
+{
+  "name": "slack",
+  "status": "connected",
+  "scopes": ["chat:write", "channels:read"],
+  "connected_at": "2024-02-01T08:00:00Z",
+  "connected_by": "usr_def456"
+}
+```
+
+### Disconnect an integration
+
+Revoke Yotta's access to the third-party service and stop all data sync immediately.
+
+```bash
+curl -X DELETE "https://api.yotta.io/v1/workspaces/ws_abc123/integrations/slack" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+
+**Response — `204 No Content`**
+
+A `204` response confirms the integration was disconnected and the access token was revoked. Reconnect the integration at any time by completing the OAuth flow again from **Settings → Integrations**.
+
+<Warning>
+  Disconnecting an integration does not delete historical data already synced to Yotta. It only stops future sync. If you need to remove synced data, do so manually before disconnecting.
+</Warning>

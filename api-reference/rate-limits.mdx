@@ -1,0 +1,76 @@
+---
+title: "Yotta API Rate Limits, Quotas, and Retry Strategies"
+sidebarTitle: "Rate Limits"
+description: "Learn about Yotta API rate limits by plan, how to read rate-limit headers, and best practices for building integrations that stay within your quota."
+---
+
+Yotta applies rate limits to protect the reliability of the API for all customers. Limits are enforced per API key using a sliding-window algorithm. When you exceed your limit, Yotta returns a `429 Too Many Requests` response rather than silently dropping or queuing your request. Designing your integration to handle `429` responses gracefully keeps your workflows running smoothly without manual intervention.
+
+## Rate Limit Tiers
+
+Your rate limit depends on your Yotta plan. Limits apply per API key; if you use multiple keys, each key gets its own independent quota.
+
+| Plan | Requests per Minute | Requests per Day |
+|---|---|---|
+| **Free** | 100 | 10,000 |
+| **Pro** | 1,000 | 100,000 |
+| **Enterprise** | Custom | Custom |
+
+<Tip>
+  If your integration consistently approaches the daily limit on the Pro plan, contact [sales@yotta.io](mailto:sales@yotta.io) to discuss an Enterprise plan with custom quotas tailored to your usage.
+</Tip>
+
+## Rate Limit Headers
+
+Every API response includes headers that tell you your current quota status. Inspect these headers proactively — don't wait for a `429` to discover you're running low.
+
+| Header | Description |
+|---|---|
+| `X-RateLimit-Limit` | Your total allowed requests within the current window. |
+| `X-RateLimit-Remaining` | The number of requests you have left in the current window. |
+| `X-RateLimit-Reset` | Unix timestamp (UTC) indicating when the current window resets and your quota is restored. |
+| `Retry-After` | Number of seconds to wait before retrying. Only present on `429` responses. |
+
+## Handling Rate Limits
+
+<Note>
+  Always read the `Retry-After` header on a `429` response rather than using a fixed delay. The value tells you exactly how long to wait, preventing unnecessary waits or premature retries.
+</Note>
+
+The snippet below demonstrates a minimal but correct retry loop that respects `Retry-After`:
+
+```javascript
+async function fetchWithRetry(url, options = {}, maxRetries = 3) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const response = await fetch(url, options);
+
+    if (response.status !== 429) {
+      return response; // Success or a non-rate-limit error — handle upstream.
+    }
+
+    if (attempt === maxRetries) {
+      throw new Error(`Rate limit exceeded after ${maxRetries} retries.`);
+    }
+
+    const retryAfter = response.headers.get('Retry-After');
+    const waitMs = retryAfter ? retryAfter * 1000 : 2 ** attempt * 1000;
+
+    console.warn(`Rate limited. Waiting ${waitMs}ms before retry ${attempt + 1}...`);
+    await new Promise(resolve => setTimeout(resolve, waitMs));
+  }
+}
+```
+
+<Warning>
+  Avoid retrying with no delay or a fixed zero-second delay — this will cause your key to stay rate-limited and makes the problem worse for your integration.
+</Warning>
+
+## Best Practices
+
+Follow these guidelines to make the most of your quota and avoid hitting limits in the first place:
+
+- **Cache responses locally.** If your application reads the same resource repeatedly (for example, workspace settings at startup), cache the response and serve it from memory rather than making redundant API calls.
+- **Batch requests where possible.** Several endpoints accept arrays of IDs or support bulk operations. Use them to consolidate what would be many single-resource calls into one request.
+- **Use webhooks instead of polling.** If you are repeatedly calling a list endpoint to detect changes, switch to [webhooks](/api-reference/webhooks). Yotta pushes change events to your endpoint in real time, eliminating polling entirely.
+- **Distribute traffic evenly.** If your integration triggers many requests at a predictable time (for example, a nightly sync job), spread them across a longer window using a queue rather than firing all requests simultaneously.
+- **Monitor `X-RateLimit-Remaining`.** Build observability into your API client that logs or alerts when remaining capacity drops below a threshold (for example, 10% of your per-minute limit), giving you time to respond before requests start failing.

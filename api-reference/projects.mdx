@@ -1,0 +1,312 @@
+---
+title: "Projects API — Create and Manage Projects in Yotta"
+sidebarTitle: "Projects"
+description: "List, create, update, and delete projects inside a Yotta workspace. Projects organize your workflows, automations, and team collaboration."
+---
+
+Projects sit inside workspaces and act as the organizing unit for your team's work. Each project has its own members, automations, and activity history. Use the endpoints below to manage your projects programmatically — from provisioning new ones on signup to archiving completed work.
+
+---
+
+## List projects
+
+**`GET /v1/projects`**
+
+Retrieve a paginated list of projects within a given workspace. Filter by status to narrow results down to only the projects your application needs to display or act on.
+
+### Query parameters
+
+<ParamField query="workspace_id" type="string" required>
+  The ID of the workspace whose projects you want to list.
+</ParamField>
+
+<ParamField query="status" type="string">
+  Filter projects by status. Accepted values: `active`, `archived`, `draft`. Omit this parameter to return projects of all statuses.
+</ParamField>
+
+<ParamField query="limit" type="integer">
+  Number of projects to return per page. Defaults to `20`. Maximum is `100`.
+</ParamField>
+
+<ParamField query="cursor" type="string">
+  Pagination cursor from the previous response's `next_cursor` field. Omit to start from the first page.
+</ParamField>
+
+### Response fields
+
+<ResponseField name="data" type="array">
+  Array of project objects.
+
+  <Expandable title="Project object">
+    <ResponseField name="id" type="string">
+      Unique project identifier, prefixed with `proj_`.
+    </ResponseField>
+    <ResponseField name="name" type="string">
+      Display name of the project.
+    </ResponseField>
+    <ResponseField name="description" type="string">
+      Optional description of the project's purpose.
+    </ResponseField>
+    <ResponseField name="status" type="string">
+      Current project status: `active`, `archived`, or `draft`.
+    </ResponseField>
+    <ResponseField name="workspace_id" type="string">
+      ID of the workspace this project belongs to.
+    </ResponseField>
+    <ResponseField name="created_at" type="string">
+      ISO 8601 timestamp of when the project was created.
+    </ResponseField>
+    <ResponseField name="owner" type="string">
+      The ID of the member who owns this project.
+    </ResponseField>
+  </Expandable>
+</ResponseField>
+
+<ResponseField name="next_cursor" type="string">
+  Cursor to pass as the `cursor` query parameter to fetch the next page. `null` when you have reached the last page.
+</ResponseField>
+
+### Example request
+
+<CodeGroup>
+```bash cURL
+curl "https://api.yotta.io/v1/projects?workspace_id=ws_abc123&status=active&limit=20" \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+</CodeGroup>
+
+### Example response
+
+```json
+{
+  "data": [
+    {
+      "id": "proj_xyz789",
+      "name": "Website Redesign",
+      "description": "Q3 redesign of the marketing site.",
+      "status": "active",
+      "workspace_id": "ws_abc123",
+      "created_at": "2024-02-14T11:00:00Z",
+      "owner": "mem_111aaa"
+    },
+    {
+      "id": "proj_uvw456",
+      "name": "API Integration",
+      "description": null,
+      "status": "active",
+      "workspace_id": "ws_abc123",
+      "created_at": "2024-03-01T09:30:00Z",
+      "owner": "mem_222bbb"
+    }
+  ],
+  "next_cursor": "cur_pag_next123",
+  "meta": {
+    "request_id": "req_list001",
+    "timestamp": "2024-06-01T10:00:00Z"
+  }
+}
+```
+
+---
+
+## Create a project
+
+**`POST /v1/projects`**
+
+Create a new project inside a workspace. The authenticated user is set as the project owner. New projects default to `active` status unless you explicitly set a different value.
+
+### Body parameters
+
+<ParamField body="name" type="string" required>
+  Display name for the project. Must be between 2 and 128 characters.
+</ParamField>
+
+<ParamField body="workspace_id" type="string" required>
+  The ID of the workspace in which to create the project.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Optional description to help team members understand the project's purpose. Maximum 500 characters.
+</ParamField>
+
+<ParamField body="status" type="string">
+  Initial status for the project. One of `active`, `archived`, or `draft`. Defaults to `active`.
+</ParamField>
+
+### Example request
+
+<CodeGroup>
+```bash cURL
+curl -X POST https://api.yotta.io/v1/projects \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Website Redesign",
+    "workspace_id": "ws_abc123",
+    "description": "Q3 redesign of the marketing site.",
+    "status": "active"
+  }'
+```
+</CodeGroup>
+
+### Example response
+
+```json 201
+{
+  "data": {
+    "id": "proj_xyz789",
+    "name": "Website Redesign",
+    "description": "Q3 redesign of the marketing site.",
+    "status": "active",
+    "workspace_id": "ws_abc123",
+    "created_at": "2024-06-01T10:00:00Z",
+    "owner": "mem_111aaa"
+  },
+  "meta": {
+    "request_id": "req_create001",
+    "timestamp": "2024-06-01T10:00:00Z"
+  }
+}
+```
+
+---
+
+## Get a project
+
+**`GET /v1/projects/{id}`**
+
+Retrieve full details for a single project by its ID. Use this to display project information in your UI or to verify state before performing an update.
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The unique project ID, prefixed with `proj_`.
+</ParamField>
+
+### Example request
+
+<CodeGroup>
+```bash cURL
+curl https://api.yotta.io/v1/projects/proj_xyz789 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+</CodeGroup>
+
+### Example response
+
+```json
+{
+  "data": {
+    "id": "proj_xyz789",
+    "name": "Website Redesign",
+    "description": "Q3 redesign of the marketing site.",
+    "status": "active",
+    "workspace_id": "ws_abc123",
+    "created_at": "2024-02-14T11:00:00Z",
+    "owner": "mem_111aaa"
+  },
+  "meta": {
+    "request_id": "req_get001",
+    "timestamp": "2024-06-01T10:00:00Z"
+  }
+}
+```
+
+---
+
+## Update a project
+
+**`PATCH /v1/projects/{id}`**
+
+Update the name, description, or status of an existing project. Send only the fields you want to modify — all omitted fields remain unchanged.
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The unique project ID, prefixed with `proj_`.
+</ParamField>
+
+### Body parameters
+
+<ParamField body="name" type="string">
+  New display name for the project.
+</ParamField>
+
+<ParamField body="description" type="string">
+  Updated description. Pass an empty string (`""`) to clear the existing description.
+</ParamField>
+
+<ParamField body="status" type="string">
+  Updated status. One of `active`, `archived`, or `draft`.
+</ParamField>
+
+<Tip>
+  To archive a project without deleting it, set `status` to `archived`. Archived projects remain accessible via the API but are hidden from the default dashboard view.
+</Tip>
+
+### Example request
+
+<CodeGroup>
+```bash cURL
+curl -X PATCH https://api.yotta.io/v1/projects/proj_xyz789 \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Website Redesign — Phase 2",
+    "status": "active"
+  }'
+```
+</CodeGroup>
+
+### Example response
+
+```json
+{
+  "data": {
+    "id": "proj_xyz789",
+    "name": "Website Redesign — Phase 2",
+    "description": "Q3 redesign of the marketing site.",
+    "status": "active",
+    "workspace_id": "ws_abc123",
+    "created_at": "2024-02-14T11:00:00Z",
+    "owner": "mem_111aaa"
+  },
+  "meta": {
+    "request_id": "req_patch001",
+    "timestamp": "2024-06-01T10:05:00Z"
+  }
+}
+```
+
+---
+
+## Delete a project
+
+**`DELETE /v1/projects/{id}`**
+
+Permanently delete a project and all of its associated data, including automations, activity history, and member assignments. This action cannot be reversed.
+
+### Path parameters
+
+<ParamField path="id" type="string" required>
+  The unique project ID, prefixed with `proj_`.
+</ParamField>
+
+<Warning>
+  **Deletion is permanent.** All workflows, activity logs, and member associations tied to this project are immediately destroyed. Consider setting `status` to `archived` if you want to preserve the project's data for future reference.
+</Warning>
+
+### Example request
+
+<CodeGroup>
+```bash cURL
+curl -X DELETE https://api.yotta.io/v1/projects/proj_xyz789 \
+  -H "Authorization: Bearer YOUR_API_KEY"
+```
+</CodeGroup>
+
+### Example response
+
+```
+204 No Content
+```

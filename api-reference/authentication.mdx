@@ -1,0 +1,99 @@
+---
+title: "Yotta API Authentication: API Keys, Scopes, and Setup"
+sidebarTitle: "Authentication"
+description: "Learn how to authenticate Yotta API requests using Bearer token API keys, manage key scopes, and handle common authentication errors."
+---
+
+Every request to the Yotta API must be authenticated with an API key. Yotta uses the industry-standard Bearer token scheme — you generate a key in your dashboard, store it securely in your environment, and pass it in the `Authorization` header of each request. Keys are long-lived until you revoke them, and you can create as many as you need for different integrations or environments.
+
+## Bearer Token
+
+Include your API key as a Bearer token in the `Authorization` header of every request.
+
+```
+Authorization: Bearer yk_live_xxxxxxxxxxxxxxxxxxxx
+```
+
+<Warning>
+  Never embed API keys directly in client-side code, public repositories, or anywhere they could be exposed. Always load keys from environment variables or a secrets manager.
+</Warning>
+
+## Generating a Key
+
+Follow these steps to create a new API key from your Yotta dashboard:
+
+1. **Open Settings** — Log in to your Yotta dashboard and navigate to **Settings** in the left sidebar.
+2. **Go to API Keys** — Select the **API Keys** tab to view your existing keys and usage.
+3. **Create a New Key** — Click **New Key**, enter a descriptive name (for example, `production-backend` or `ci-pipeline`), and select the scope your integration needs.
+4. **Copy and Store the Key** — Copy the key immediately after creation — Yotta displays it only once. Store it in an environment variable or secret store before closing the dialog.
+
+<Note>
+  You can create separate keys for each environment (development, staging, production) and revoke them individually without affecting other integrations.
+</Note>
+
+## Key Scopes
+
+Every API key is assigned one of three scopes that controls what it can do. Apply the principle of least privilege — grant only the scope your integration actually needs.
+
+| Scope | Permissions |
+|---|---|
+| `read` | Read-only access. The key can list and retrieve resources but cannot create, update, or delete anything. |
+| `write` | Read and write access. The key can create and update resources in addition to all `read` operations. Deletes are not permitted. |
+| `admin` | Full access. The key can perform all operations including deletes, billing management, and API key management. |
+
+<Tip>
+  The `admin` scope should be reserved for internal tooling you fully control. Prefer `read` or `write` keys for third-party integrations.
+</Tip>
+
+## Example Authenticated Request
+
+The examples below retrieve a list of projects. Replace `yk_live_xxxxxxxxxxxxxxxxxxxx` with your actual API key.
+
+<CodeGroup>
+
+```bash cURL
+curl --request GET \
+  --url https://api.yotta.io/v1/projects \
+  --header "Authorization: Bearer yk_live_xxxxxxxxxxxxxxxxxxxx" \
+  --header "Accept: application/json"
+```
+
+```javascript Node.js
+const response = await fetch('https://api.yotta.io/v1/projects', {
+  method: 'GET',
+  headers: {
+    'Authorization': `Bearer ${process.env.YOTTA_API_KEY}`,
+    'Accept': 'application/json',
+  },
+});
+
+const { data, meta } = await response.json();
+console.log(`Retrieved ${data.length} projects — request ID: ${meta.request_id}`);
+```
+
+```python Python
+import os
+import requests
+
+headers = {
+    "Authorization": f"Bearer {os.environ['YOTTA_API_KEY']}",
+    "Accept": "application/json",
+}
+
+response = requests.get("https://api.yotta.io/v1/projects", headers=headers)
+response.raise_for_status()
+
+payload = response.json()
+print(f"Retrieved {len(payload['data'])} projects — request ID: {payload['meta']['request_id']}")
+```
+
+</CodeGroup>
+
+## Authentication Errors
+
+If a request fails authentication, Yotta returns one of the following status codes. See the [Errors](/api-reference/errors) page for full error response shapes.
+
+| Code | Meaning |
+|---|---|
+| `401 Unauthorized` | The `Authorization` header is missing, the token is malformed, or the key has been revoked. |
+| `403 Forbidden` | The key is valid but does not have the scope required for this operation. |

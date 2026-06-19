@@ -1,0 +1,185 @@
+---
+title: "Automating Workflows with Yotta's Automation Engine"
+sidebarTitle: "Automate Workflows"
+description: "Learn how to build powerful automations in Yotta using triggers and actions — both through the dashboard and the API — to eliminate repetitive manual work."
+---
+
+Yotta's automation engine lets you define rules that react to events in your workspace and perform actions automatically — no custom scripts required. Whether you want to notify your team on a status change, archive completed projects, or sync data to an external system, automations keep your workflows moving without manual intervention.
+
+## Triggers
+
+A trigger is the event that starts an automation. Every automation must have exactly one trigger. The following trigger types are available in Yotta:
+
+| Trigger | Description |
+|---|---|
+| `project.created` | Fires when a new project is created in the workspace. |
+| `project.status_changed` | Fires when a project's status field is updated. |
+| `member.added` | Fires when a new member joins the workspace or a project. |
+| `webhook.received` | Fires when Yotta receives an inbound webhook payload at your workspace endpoint. |
+
+<Note>
+  All trigger events include the full resource payload in the automation context, so your actions can reference dynamic values like `{{project.name}}` or `{{status}}`.
+</Note>
+
+## Setting up an automation
+
+<Steps>
+  <Step title="Open the Automations tab">
+    Navigate to the project you want to automate and click the **Automations** tab in the top navigation bar.
+  </Step>
+
+  <Step title="Create a new automation">
+    Click **New Automation**. A configuration panel opens on the right side of the screen. Give your automation a clear, descriptive name so teammates can understand its purpose at a glance.
+  </Step>
+
+  <Step title="Choose a trigger">
+    Select a trigger from the dropdown. Depending on the trigger you choose, you may be prompted to set conditions — for example, filtering `project.status_changed` to only fire when the status changes **to** `Completed`.
+  </Step>
+
+  <Step title="Define one or more actions">
+    Add the actions you want the automation to perform when the trigger fires. You can chain multiple actions in sequence. Available action types include:
+
+    - **Send notification** — push a message to Email, Slack, or a webhook URL.
+    - **Update status** — change the status of the triggering project or a related resource.
+    - **Call webhook** — send an HTTP POST request to an external endpoint with a custom payload.
+    - **Create task** — automatically generate a new task inside a specified project.
+
+    <Tip>
+      Use template variables like `{{project.name}}`, `{{status}}`, or `{{member.email}}` in your action fields to make messages and payloads dynamic.
+    </Tip>
+  </Step>
+
+  <Step title="Save and activate">
+    Click **Save**. Your automation is created in a draft state. Toggle the **Active** switch to enable it. Yotta begins listening for the trigger immediately.
+
+    <Warning>
+      Activating an automation takes effect instantly. Test in a non-production project first if you're unsure about the actions it will perform.
+    </Warning>
+  </Step>
+</Steps>
+
+## Automation via API
+
+You can create and manage automations programmatically using the `/v1/automations` endpoint. This is especially useful for templated setups where you provision automations as part of your onboarding flow.
+
+<CodeGroup>
+  ```bash cURL
+  curl -X POST https://api.yotta.io/v1/automations \
+    -H "Authorization: Bearer YOUR_API_KEY" \
+    -H "Content-Type: application/json" \
+    -d '{
+      "project_id": "proj_abc123",
+      "trigger": "project.status_changed",
+      "actions": [
+        {
+          "type": "send_notification",
+          "channel": "slack",
+          "message": "Project status changed to {{status}}"
+        }
+      ]
+    }'
+  ```
+
+  ```json Response
+  {
+    "id": "auto_xyz789",
+    "project_id": "proj_abc123",
+    "trigger": "project.status_changed",
+    "actions": [
+      {
+        "type": "send_notification",
+        "channel": "slack",
+        "message": "Project status changed to {{status}}"
+      }
+    ],
+    "active": true,
+    "created_at": "2024-11-15T14:22:00Z"
+  }
+  ```
+
+  ```python Python
+  import requests
+
+  response = requests.post(
+      "https://api.yotta.io/v1/automations",
+      headers={
+          "Authorization": "Bearer YOUR_API_KEY",
+          "Content-Type": "application/json",
+      },
+      json={
+          "project_id": "proj_abc123",
+          "trigger": "project.status_changed",
+          "actions": [
+              {
+                  "type": "send_notification",
+                  "channel": "slack",
+                  "message": "Project status changed to {{status}}",
+              }
+          ],
+      },
+  )
+
+  print(response.json())
+  ```
+
+  ```javascript Node.js
+  const response = await fetch("https://api.yotta.io/v1/automations", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer YOUR_API_KEY",
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      project_id: "proj_abc123",
+      trigger: "project.status_changed",
+      actions: [
+        {
+          type: "send_notification",
+          channel: "slack",
+          message: "Project status changed to {{status}}",
+        },
+      ],
+    }),
+  });
+
+  const automation = await response.json();
+  console.log(automation);
+  ```
+</CodeGroup>
+
+To deactivate an automation via the API, send a `PATCH` request with `"active": false` to `/v1/automations/{automation_id}`.
+
+## Common automation patterns
+
+<AccordionGroup>
+  <Accordion title="Notify on status change">
+    Keep your team informed automatically whenever a project's status is updated. Set the trigger to `project.status_changed` and add a `send_notification` action targeting your team's Slack channel. Use the `{{status}}` and `{{project.name}}` variables so the message includes exactly what changed and where.
+
+    **Example message:** `"{{project.name}} moved to {{status}} — check it out in Yotta."`
+
+    This pattern is ideal for project managers who need visibility across many projects without constantly polling the dashboard.
+  </Accordion>
+
+  <Accordion title="Auto-archive completed projects">
+    Prevent your workspace from accumulating stale projects by automatically archiving them once they're done. Set the trigger to `project.status_changed` with a condition that filters for status = `Completed`, then add an `update_status` action that sets the project to `Archived`.
+
+    You can optionally chain a second `send_notification` action to log the archival event to a Slack audit channel so your team has a record.
+  </Accordion>
+
+  <Accordion title="Sync to external system via webhook">
+    When Yotta data needs to flow into an external tool — a CRM, a data warehouse, or a custom app — use the `call_webhook` action to push structured payloads in real time. Set any trigger that represents a meaningful business event, then configure a `call_webhook` action pointing to your external endpoint.
+
+    Your payload can include any template variables from the trigger context. For example, on `project.created` you might send:
+
+    ```json
+    {
+      "event": "project.created",
+      "project_id": "{{project.id}}",
+      "project_name": "{{project.name}}",
+      "created_by": "{{member.email}}"
+    }
+    ```
+
+    The receiving system can then create a corresponding record, trigger its own workflow, or log the event.
+  </Accordion>
+</AccordionGroup>
